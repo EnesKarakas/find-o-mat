@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d2a33">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Find-O-Mat</title>
+  <meta name="description" content="Snack-, Getränke-, Zigaretten- und Regionalautomaten in deiner Nähe finden und neue Automaten vorschlagen.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=Inter:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="map" aria-label="Karte mit Automaten"></div>
+
+  <!-- Kopfzeile -->
+  <header class="top" id="top">
+    <form class="search" id="searchForm" role="search">
+      <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="searchInput" type="search" placeholder="Ort oder Adresse suchen" autocomplete="off" enterkeyhint="search">
+      <span class="brand">Find-O-Mat</span>
+    </form>
+    <div class="chips" id="chips" role="group" aria-label="Kategorien filtern"></div>
+  </header>
+
+  <!-- Statushinweis -->
+  <div class="toast" id="status" role="status" hidden></div>
+
+  <!-- Bedienknöpfe -->
+  <button class="fab-round" id="locateBtn" aria-label="Meinen Standort anzeigen">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+  </button>
+  <button class="fab-round fab-left" id="listBtn" aria-label="Automaten in der Nähe als Liste">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>
+  </button>
+  <button class="fab" id="addBtn">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    Automat vorschlagen
+  </button>
+
+  <!-- Platzier-Modus -->
+  <div class="crosshair" id="crosshair" hidden aria-hidden="true">
+    <div class="pin-drop"></div>
+  </div>
+  <div class="place-bar" id="placeBar" hidden>
+    <p>Karte verschieben, bis die Nadel genau auf dem Automaten steht.</p>
+    <div class="row">
+      <button class="btn ghost" id="placeCancel" type="button">Abbrechen</button>
+      <button class="btn primary" id="placeOk" type="button">Hier vorschlagen</button>
+    </div>
+  </div>
+
+  <!-- Bottom Sheet -->
+  <div class="backdrop" id="backdrop" hidden></div>
+  <section class="sheet" id="sheet" aria-modal="true" role="dialog" aria-labelledby="sheetTitle" hidden>
+    <div class="grip" aria-hidden="true"></div>
+    <button class="close" id="sheetClose" aria-label="Schließen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <div class="sheet-body" id="sheetBody"></div>
+  </section>
+
+  <template id="addTpl">
+    <h2 id="sheetTitle">Automat vorschlagen</h2>
+    <p class="muted coords" data-coords></p>
+    <form id="addForm" novalidate>
+      <fieldset>
+        <legend>Was gibt es dort?</legend>
+        <div class="cat-grid" data-catgrid></div>
+      </fieldset>
+      <fieldset>
+        <legend>Foto vom Automaten</legend>
+        <label class="photo-pick" data-photo-pick>
+          <input id="fPhoto" name="photo" type="file" accept="image/*" capture="environment">
+          <img data-photo-preview alt="Vorschau deines Fotos" hidden>
+          <span class="photo-empty" data-photo-empty>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+            Foto aufnehmen
+          </span>
+        </label>
+        <p class="hint">Das Foto sieht nur unser Prüfteam. Es wird nicht veröffentlicht und nach der Prüfung nicht weitergegeben.</p>
+      </fieldset>
+      <label class="field">
+        <span>Bezeichnung <em>optional</em></span>
+        <input id="fName" name="name" maxlength="80" placeholder="z. B. Regiomat Hofladen Müller">
+      </label>
+      <label class="field">
+        <span>Angebot <em>optional</em></span>
+        <input id="fProducts" name="products" maxlength="200" placeholder="z. B. Eier, Milch, Wurst">
+      </label>
+      <fieldset>
+        <legend>Bezahlung</legend>
+        <div class="toggles">
+          <label class="tog"><input type="checkbox" id="fPayCash" name="payment" value="cash" checked><span>Bargeld</span></label>
+          <label class="tog"><input type="checkbox" id="fPayCard" name="payment" value="card"><span>Karte</span></label>
+          <label class="tog"><input type="checkbox" id="fPayApp" name="payment" value="app"><span>App</span></label>
+        </div>
+      </fieldset>
+      <label class="tog wide"><input type="checkbox" id="fIndoor" name="indoor"><span>Steht drinnen (z. B. Bahnhof, Schwimmbad)</span></label>
+      <label class="field">
+        <span>Hinweis <em>optional</em></span>
+        <textarea id="fNote" name="note" rows="2" maxlength="300" placeholder="z. B. hinter dem Kiosk, nur mit Altersnachweis"></textarea>
+      </label>
+      <p class="error" data-error hidden></p>
+      <button class="btn primary block" type="submit">Vorschlag senden</button>
+      <p class="hint center">Neue Automaten erscheinen auf der Karte, sobald wir sie geprüft haben.</p>
+    </form>
+  </template>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

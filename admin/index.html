@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Find-O-Mat Prüfung</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=Inter:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <!-- Anmeldung -->
+  <main class="login" id="loginView" hidden>
+    <form class="login-card" id="loginForm">
+      <span class="brand">Find-O-Mat</span>
+      <h1>Prüfbereich</h1>
+      <label class="field"><span>E-Mail</span><input id="loginEmail" type="email" autocomplete="username" required></label>
+      <label class="field"><span>Passwort</span><input id="loginPassword" type="password" autocomplete="current-password" required></label>
+      <p class="error" id="loginError" hidden></p>
+      <button class="btn primary block" type="submit">Anmelden</button>
+    </form>
+  </main>
+
+  <!-- Arbeitsbereich -->
+  <div class="shell" id="appView" hidden>
+    <header class="bar">
+      <span class="brand">Find-O-Mat</span>
+      <nav class="tabs" id="tabs" aria-label="Ansicht">
+        <button type="button" data-view="pending">Offen <b data-count="pending">–</b></button>
+        <button type="button" data-view="reported">Gemeldet <b data-count="reported">–</b></button>
+        <button type="button" data-view="approved">Freigegeben <b data-count="approved">–</b></button>
+        <button type="button" data-view="rejected">Abgelehnt <b data-count="rejected">–</b></button>
+      </nav>
+      <div class="who"><span id="whoEmail"></span><button class="btn small ghost" id="logoutBtn" type="button">Abmelden</button></div>
+    </header>
+
+    <div class="work">
+      <aside class="queue" id="queue" aria-label="Einträge"></aside>
+      <section class="detail" id="detail" aria-live="polite">
+        <div class="placeholder">
+          <p>Wähle links einen Eintrag aus.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

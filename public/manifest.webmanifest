@@ -1,0 +1,11 @@
+{
+  "name": "Find-O-Mat",
+  "short_name": "Find-O-Mat",
+  "description": "Snack-, Getränke-, Zigaretten- und Regionalautomaten in deiner Nähe finden und vorschlagen.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eef1f2",
+  "theme_color": "#1d2a33",
+  "lang": "de",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
