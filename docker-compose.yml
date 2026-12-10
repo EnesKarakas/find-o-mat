@@ -1,5 +1,6 @@
-# Lokale Entwicklung: startet Postgres. Die App selbst läuft mit `npm run dev`.
-# Komplett in Docker (wie auf einem Server): docker compose --profile app up --build
+# Nur für die Entwicklung: startet Postgres. Die App selbst läuft mit `npm run dev`.
+# Für den Server gibt es docker-compose.prod.yml (mit HTTPS, ohne offene Datenbank).
+# App ebenfalls in Docker testen: docker compose --profile app up --build
 services:
   db:
     image: postgres:16-alpine
@@ -8,7 +9,7 @@ services:
       POSTGRES_PASSWORD: findomat
       POSTGRES_DB: findomat
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -23,7 +24,7 @@ services:
     environment:
       DATABASE_URL: postgres://findomat:findomat@db:5432/findomat
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - photos:/app/storage
     depends_on:

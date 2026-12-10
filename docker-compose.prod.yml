@@ -1,0 +1,92 @@
+# Livebetrieb auf einem Server: Caddy (HTTPS) → App → Postgres, dazu eine tägliche Sicherung.
+# Einstellungen kommen aus .env (Vorlage: .env.production.example). Anleitung: docs/VEROEFFENTLICHUNG.md
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Nach außen offen sind nur die Ports 80 und 443 (Caddy). App und Datenbank sind nur intern erreichbar.
+name: findomat
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN fehlt in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    logging: *logging
+
+  app:
+    build: .
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      TRUST_PROXY: "1"
+      # Passwort separat, damit Sonderzeichen keine Rolle spielen
+      DATABASE_URL: postgres://findomat@db:5432/findomat
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt in .env}
+    volumes:
+      - photos:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: findomat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt in .env}
+      POSTGRES_DB: findomat
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U findomat"]
+      interval: 5s
+      retries: 20
+    logging: *logging
+
+  # Sichert Datenbank und Fotos täglich nach ./backups und löscht Sicherungen nach BACKUP_KEEP_DAYS Tagen
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    init: true
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: findomat
+      PGDATABASE: findomat
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt in .env}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-2}
+    volumes:
+      - ./deploy/backup.sh:/backup.sh:ro
+      - photos:/photos:ro
+      - ./backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  pgdata:
+  photos:
+  caddy_data:
+  caddy_config:

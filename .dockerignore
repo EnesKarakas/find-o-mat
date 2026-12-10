@@ -5,3 +5,6 @@ data
 test
 .git
 *.log
+backups
+deploy
+.env.*

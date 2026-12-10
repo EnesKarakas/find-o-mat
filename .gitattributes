@@ -1,0 +1,3 @@
+# Dateien, die im Linux-Container gelesen werden, immer mit LF-Zeilenenden
+*.sh text eol=lf
+deploy/Caddyfile text eol=lf

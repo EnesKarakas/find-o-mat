@@ -56,7 +56,8 @@
     <p>
       Zum Schutz vor Spam zählt der Server, wie viele Vorschläge und Bewertungen von einer IP-Adresse kommen.
       Diese Zählung liegt nur im Arbeitsspeicher und verfällt nach spätestens einer Stunde.
-      Protokolle des Webservers werden nach höchstens 14 Tagen gelöscht.
+      Zugriffe auf die Seite werden nicht protokolliert. Technische Fehlermeldungen des Servers enthalten
+      IP-Adressen nur gekürzt, sodass sie keiner Person zugeordnet werden können.
       Mit dem Hosting-Anbieter besteht ein Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO).
     </p>
 
@@ -106,6 +107,8 @@
     <ul>
       <li>Abgelehnter Vorschlag: Das Foto wird sofort bei der Entscheidung gelöscht.</li>
       <li>Freigegebener Vorschlag: Das Foto wird {{retention}} Tage nach der Freigabe automatisch gelöscht.</li>
+      <li>Sicherungskopien: Der Server sichert Datenbank und Fotos täglich. Jede Sicherung wird nach
+        {{backupDays}} Tagen gelöscht, so lange kann ein bereits gelöschtes Foto noch darin enthalten sein.</li>
     </ul>
     <p>
       Freigegebene Automaten erscheinen ohne Foto und ohne Geräte-Kennung öffentlich auf der Karte.

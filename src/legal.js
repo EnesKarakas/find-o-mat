@@ -25,6 +25,7 @@ function values() {
     else v[key] = raw ? esc(raw) : null;
   }
   v.retention = String(config.photo.retentionDays);
+  v.backupDays = String(Number(process.env.BACKUP_KEEP_DAYS) || 14);
   v.stand = esc(process.env.LEGAL_STAND || new Date().toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }));
   return v;
 }

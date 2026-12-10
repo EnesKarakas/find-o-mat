@@ -1,0 +1,18 @@
+# Caddy holt das HTTPS-Zertifikat (Let's Encrypt) automatisch und leitet alles an die App weiter.
+# Die Domain kommt aus DOMAIN in .env. Der DNS-Eintrag muss vorher auf den Server zeigen.
+{
+	# Zugriffsprotokolle gibt es keine (Caddy schreibt sie nur mit „log“ im Site-Block).
+	# In Fehlermeldungen werden IP-Adressen gekürzt, damit keine personenbezogenen Daten in den Logs landen.
+	log default {
+		output stderr
+		format filter {
+			request>remote_ip ip_mask 16 32
+			request>client_ip ip_mask 16 32
+		}
+	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000
+}

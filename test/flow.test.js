@@ -174,7 +174,10 @@ test('Impressum und Datenschutz: Angaben aus der Umgebung, maskiert, Platzhalter
   assert.doesNotMatch(imp, /\{\{/);
   const ds = await fetch(base + '/datenschutz');
   assert.equal(ds.status, 200);
-  assert.match(await ds.text(), /90 Tage nach der Freigabe/);
+  const dsText = await ds.text();
+  assert.match(dsText, /90 Tage nach der Freigabe/);
+  assert.match(dsText, /nach\s+14 Tagen gelöscht/);
+  assert.match(dsText, /Zugriffe auf die Seite werden nicht protokolliert/);
 });
 
 test('Fotos freigegebener Einträge werden nach Ablauf der Frist gelöscht', async () => {

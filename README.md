@@ -70,4 +70,11 @@ Fotos nur mit Anmeldung, Metadaten werden entfernt, Freigabe macht öffentlich, 
 
 ## Veröffentlichen
 
-Siehe [docs/VEROEFFENTLICHUNG.md](docs/VEROEFFENTLICHUNG.md).
+Für den Server gibt es `docker-compose.prod.yml`: Caddy mit automatischem HTTPS, App, Postgres (nicht von außen erreichbar)
+und eine tägliche Sicherung nach `backups/`. Einstellungen kommen aus `.env` (Vorlage: `.env.production.example`).
+
+```
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Schritt für Schritt, inklusive rechtlicher Punkte: [docs/VEROEFFENTLICHUNG.md](docs/VEROEFFENTLICHUNG.md).

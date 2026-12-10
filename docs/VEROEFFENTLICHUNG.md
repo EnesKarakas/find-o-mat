@@ -9,28 +9,70 @@ Stand: Dezember 2026. Zuerst als Webseite, später als App in den Stores.
 | Punkt | Empfehlung |
 |---|---|
 | Domain | z. B. `find-o-mat.de`, bei einem deutschen Anbieter |
-| Server | Ein kleiner Cloud-Server in der EU (z. B. Hetzner, netcup, IONOS) reicht für den Start. Mit Docker installiert. |
-| Datenbank | Anfangs der Postgres-Container auf demselben Server. Bei Wachstum ein verwalteter Postgres in der EU. |
-| HTTPS | Caddy als Reverse-Proxy (holt Zertifikate automatisch). Ohne HTTPS gibt es auf Handys keinen Standort und keine Kamera. |
-| Backups | Täglich `pg_dump` der Datenbank und Sicherung des Fotoordners (oder Bucket-Versionierung). |
-| Fotospeicher | Start: Ordner auf dem Server (Docker-Volume). Ab mehreren Servern: S3-kompatibler Bucket in der EU. |
-| Admin-Zugang | `docker compose exec app node scripts/create-admin.js du@example.de` |
+| Server | Ein kleiner Cloud-Server in der EU mit Ubuntu 24.04 (z. B. Hetzner, netcup, IONOS). Der kleinste Tarif mit 2 GB RAM reicht für den Start. |
+| Alles andere | steckt in `docker-compose.prod.yml` (siehe unten). |
 
-### Ablauf auf dem Server
+`docker-compose.prod.yml` startet vier Container:
+
+| Container | Aufgabe |
+|---|---|
+| `caddy` | HTTPS mit automatischem Let's-Encrypt-Zertifikat, leitet an die App weiter. Einzige offene Ports: 80 und 443. Keine Zugriffsprotokolle, IP-Adressen in Fehlermeldungen gekürzt. |
+| `app` | Find-O-Mat (`NODE_ENV=production`, Secure-Cookies, HSTS). Nur intern erreichbar. |
+| `db` | Postgres 16 mit eigenem Passwort, nur intern erreichbar. |
+| `backup` | Sichert täglich um 2 Uhr UTC Datenbank und Fotos nach `backups/` und löscht Sicherungen nach `BACKUP_KEEP_DAYS` (Standard 14) Tagen. |
+
+Alle Container starten nach einem Absturz oder Server-Neustart von selbst. Logs sind pro Container auf 30 MB begrenzt.
+
+### Server einrichten (einmalig)
+
+1. Server bestellen (Ubuntu 24.04, mit deinem SSH-Schlüssel). Beim Domain-Anbieter einen **A-Eintrag** (und, falls
+   vorhanden, einen AAAA-Eintrag) für die Domain auf die IP-Adresse des Servers setzen.
+2. Per SSH anmelden, Docker installieren und die Firewall auf SSH und Web beschränken:
+   ```
+   curl -fsSL https://get.docker.com | sh
+   ufw allow OpenSSH && ufw allow 80,443/tcp && ufw allow 443/udp && ufw enable
+   ```
+3. Projekt holen und Einstellungen eintragen:
+   ```
+   git clone https://github.com/EnesKarakas/find-o-mat.git && cd find-o-mat
+   cp .env.production.example .env
+   openssl rand -hex 24        # Ausgabe als POSTGRES_PASSWORD eintragen
+   nano .env                   # DOMAIN, POSTGRES_PASSWORD und LEGAL_* ausfüllen
+   ```
+4. Starten und dein Admin-Konto anlegen (fragt das Passwort verdeckt ab):
+   ```
+   docker compose -f docker-compose.prod.yml up -d --build
+   docker compose -f docker-compose.prod.yml exec app node scripts/create-admin.js du@example.de
+   ```
+5. Prüfen: `https://deine-domain/api/health` meldet `ok`, der Prüfbereich liegt unter `https://deine-domain/admin/`.
+   Klappt HTTPS nicht, zeigt `docker compose -f docker-compose.prod.yml logs caddy` den Grund (meist fehlt noch der DNS-Eintrag).
+
+### Updates einspielen
 
 ```
-git clone <dein-repo> find-o-mat && cd find-o-mat
-cp .env.example .env        # NODE_ENV=production, TRUST_PROXY=1 setzen
-docker compose --profile app up -d --build
-docker compose exec app node scripts/create-admin.js du@example.de
+cd find-o-mat && git pull
+docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Caddy davor (`/etc/caddy/Caddyfile`):
+Datenbank-Änderungen laufen beim Start automatisch. Die Seite ist dabei nur wenige Sekunden weg.
+
+### Sicherungen
+
+- Liegen in `find-o-mat/backups/`: `db-<Datum>.dump` (Datenbank) und `photos-<Datum>.tar` (Fotos).
+- Sie liegen auf demselben Server. Gegen einen Totalausfall zusätzlich beim Anbieter die automatische Server-Sicherung
+  einschalten (bei Hetzner „Backups“ gegen Aufpreis) oder `backups/` regelmäßig auf einen anderen Speicher kopieren.
+- Sofort sichern: `docker compose -f docker-compose.prod.yml exec backup sh /backup.sh now`
+- Wiederherstellen (Datum einsetzen):
+  ```
+  docker compose -f docker-compose.prod.yml exec -T db pg_restore --clean --if-exists -U findomat -d findomat < backups/db-<Datum>.dump
+  docker compose -f docker-compose.prod.yml exec -T app tar -xf - -C /app/storage < backups/photos-<Datum>.tar
+  ```
+- Mit `STORAGE_DRIVER=s3` liegen die Fotos im Bucket. Dort die Versionierung einschalten.
+
+### Logs ansehen
 
 ```
-find-o-mat.de {
-  reverse_proxy 127.0.0.1:3000
-}
+docker compose -f docker-compose.prod.yml logs -f app
 ```
 
 ### Vor dem Start erledigen (wichtig in Deutschland)
@@ -41,8 +83,6 @@ find-o-mat.de {
    So stehen sie nicht im öffentlichen Repo. Fehlt etwas, zeigt die Seite einen gelben Platzhalter und der Server warnt beim Start.
    Als Anschrift muss eine ladungsfähige Adresse stehen; wer die Privatadresse nicht zeigen möchte, kann einen
    Impressums-Service mit Geschäftsadresse nutzen.
-   Die Datenschutzerklärung verspricht, dass Webserver-Protokolle nach höchstens 14 Tagen gelöscht werden:
-   Das im Reverse-Proxy (Caddy/nginx) so einstellen oder Protokolle dort ganz abschalten.
    Die Texte sind eine sorgfältige Vorlage, aber keine Rechtsberatung. Vor dem Start einmal prüfen lassen
    (z. B. mit einem Generator wie dem der eRecht24 oder durch einen Anwalt).
 2. ~~Fremde Dienste reduzieren~~ **Erledigt:** Schriften (Inter, Archivo) und Leaflet kommen vom eigenen Server
