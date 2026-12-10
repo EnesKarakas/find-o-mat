@@ -279,14 +279,17 @@ $('#searchForm').addEventListener('submit', async e => {
   $('#searchInput').blur();
   status('Suche „' + q + '“ …');
   try {
-    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=de&q=' + encodeURIComponent(q));
-    const [hit] = await r.json();
+    // Über den eigenen Server: der Suchdienst sieht so keine IP-Adressen, Ergebnisse werden zwischengespeichert
+    const r = await fetch('/api/search?q=' + encodeURIComponent(q));
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) { status(body.error || 'Suche gerade nicht möglich.', 4000); return; }
+    const [hit] = body.results || [];
     if (!hit) { status('Kein Ort gefunden. Versuch es mit Straße und Stadt.', 4000); return; }
     status('');
-    if (hit.boundingbox) {
-      const [s, n, w, ee] = hit.boundingbox.map(Number);
+    if (hit.bbox) {
+      const [s, n, w, ee] = hit.bbox;
       map.flyToBounds([[s, w], [n, ee]], { maxZoom: 16, duration: .8 });
-    } else map.flyTo([+hit.lat, +hit.lon], 16);
+    } else map.flyTo([hit.lat, hit.lng], 16);
   } catch { status('Suche gerade nicht möglich.', 4000); }
 });
 

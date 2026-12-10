@@ -297,4 +297,107 @@ test('Kartenanbieter: Umstellung wirkt auf Karte, CSP und Datenschutzerklärung'
     delete process.env.TILE_API_KEY;
   }
 });
+
+test('Ortssuche: über den eigenen Server, zwischengespeichert, gedrosselt, ohne Nutzerdaten', async () => {
+  const http = require('http');
+  const geocode = require('../src/geocode');
+  const calls = [];
+  let fail = false, delay = 0;
+  const fake = http.createServer(async (req, res) => {
+    const u = new URL(req.url, 'http://x');
+    calls.push({ q: u.searchParams.get('q'), at: Date.now(), headers: req.headers });
+    if (delay) await new Promise(r => setTimeout(r, delay));
+    if (fail) { res.writeHead(500); return res.end(); }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(u.searchParams.get('q') === 'nirgendwo' ? [] : [
+      { display_name: 'Stuttgart Hauptbahnhof', lat: '48.784', lon: '9.181', boundingbox: ['48.78', '48.79', '9.17', '9.19'] },
+      { display_name: 'ohne Koordinaten', lat: 'x', lon: '1' },
+    ]));
+  });
+  await new Promise(r => fake.listen(0, '127.0.0.1', r));
+  Object.assign(process.env, { GEOCODER_URL: `http://127.0.0.1:${fake.address().port}/search`, GEOCODER_MIN_INTERVAL_MS: '300' });
+  const search = (q, headers = {}) => fetch(base + '/api/search?q=' + encodeURIComponent(q), { headers })
+    .then(async r => ({ status: r.status, body: await r.json() }));
+  try {
+    let r = await search('Stuttgart  Hbf', { Cookie: 'fom_admin=geheim', Referer: base + '/', 'Accept-Language': 'tr' });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.results, [{ name: 'Stuttgart Hauptbahnhof', lat: 48.784, lng: 9.181, bbox: [48.78, 48.79, 9.17, 9.19] }]);
+    assert.equal(r.body.cached, false);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].q, 'stuttgart hbf');
+    assert.match(calls[0].headers['user-agent'], /^Find-O-Mat\//, 'Dienst muss die Anwendung erkennen können');
+    for (const h of ['x-forwarded-for', 'forwarded', 'x-real-ip', 'cookie', 'referer'])
+      assert.equal(calls[0].headers[h], undefined, `${h} darf nicht an den Suchdienst gehen`);
+    assert.notEqual(calls[0].headers['accept-language'], 'tr', 'Browser-Sprache darf nicht durchgereicht werden');
+
+    // Gleiche Suche anders geschrieben: aus dem Zwischenspeicher, keine neue Anfrage
+    r = await search('  STUTTGART hbf ');
+    assert.equal(r.body.cached, true);
+    assert.equal(calls.length, 1);
+
+    // Dieselbe neue Suche dreimal gleichzeitig: nur eine Anfrage an den Dienst
+    const same = await Promise.all([search('Berlin'), search('berlin'), search('BERLIN ')]);
+    assert.ok(same.every(x => x.status === 200 && x.body.results.length === 1));
+    assert.equal(calls.length, 2);
+
+    // Verschiedene Suchen gleichzeitig: der Dienst bekommt sie mit Abstand
+    await Promise.all([search('Hamburg'), search('München'), search('Köln')]);
+    assert.equal(calls.length, 5);
+    const gaps = calls.slice(1).map((c, i) => c.at - calls[i].at);
+    assert.ok(gaps.every(g => g >= 280), 'Abstände zu kurz: ' + gaps.join(', '));
+
+    // Keine Treffer werden gespeichert, Fehler nicht
+    assert.deepEqual((await search('nirgendwo')).body.results, []);
+    fail = true;
+    assert.equal((await search('Fehlerstadt')).status, 503);
+    fail = false;
+    r = await search('Fehlerstadt');
+    assert.equal(r.status, 200);
+    assert.equal(r.body.cached, false);
+
+    // Ungültige Eingaben
+    assert.equal((await search('a')).status, 400);
+    assert.equal((await search('x'.repeat(201))).status, 400);
+    assert.equal((await fetch(base + '/api/search?q=ab&q=cd')).status, 400);
+
+    // Zu viele Wartende: abweisen statt ewig warten lassen
+    Object.assign(process.env, { GEOCODER_MIN_INTERVAL_MS: '20' });
+    delay = 60;
+    const burst = await Promise.allSettled(Array.from({ length: 13 }, (_, i) => geocode.search('Ort ' + i)));
+    const busy = burst.filter(b => b.status === 'rejected');
+    assert.ok(busy.length >= 1 && busy.every(b => b.reason.busy), `abgewiesen: ${busy.length}`);
+    assert.ok(burst.some(b => b.status === 'fulfilled'));
+    delay = 0;
+
+    // Alte Suchbegriffe werden gelöscht
+    await db.query(`UPDATE geocode_cache SET fetched_at = now() - interval '8 days' WHERE query = 'berlin'`);
+    assert.equal(await geocode.purgeCache(), 1);
+    assert.equal((await db.query(`SELECT 1 FROM geocode_cache WHERE query = 'berlin'`)).rowCount, 0);
+
+    // Der Browser darf keine fremden Dienste mehr direkt anfragen
+    assert.match((await fetch(base + '/')).headers.get('content-security-policy'), /connect-src 'self';/);
+    // Anderer Dienst ohne Namen: Platzhalter in der Datenschutzerklärung
+    assert.match(await (await fetch(base + '/datenschutz')).text(), /Suchdienst <mark class="todo">\[GEOCODER_NAME eintragen\]/);
+  } finally {
+    delete process.env.GEOCODER_URL;
+    delete process.env.GEOCODER_MIN_INTERVAL_MS;
+    fake.close();
+  }
+  const ds = await (await fetch(base + '/datenschutz')).text();
+  assert.match(ds, /Suchdienst Nominatim der OpenStreetMap Foundation und übermittelt dabei <strong>nur den Suchbegriff<\/strong>/);
+  assert.match(ds, /höchstens 7 Tage/);
+  process.env.GEOCODER_URL = 'https://nominatim.openstreetmap.org/search';
+  try { assert.equal(geocode.settings().name, 'Nominatim der OpenStreetMap Foundation'); }
+  finally { delete process.env.GEOCODER_URL; }
+});
+
+test('Ortssuche: falsche Einstellung wird beim Start erkannt', () => {
+  const geocode = require('../src/geocode');
+  const check = url => { process.env.GEOCODER_URL = url; try { return geocode.errors(); } finally { delete process.env.GEOCODER_URL; } };
+  assert.deepEqual(geocode.errors(), []);
+  assert.deepEqual(check('https://geo.example.de/search'), []);
+  assert.deepEqual(check('http://127.0.0.1:8080/search'), []);
+  assert.ok(check('http://geo.example.de/search').length);
+  assert.ok(check('kein-link').length);
+});
 });

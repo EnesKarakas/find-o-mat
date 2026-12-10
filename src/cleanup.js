@@ -5,6 +5,7 @@
 const config = require('./config');
 const { query } = require('./db');
 const storage = require('./storage');
+const geocode = require('./geocode');
 
 async function purgeOldPhotos({ batch = 200 } = {}) {
   let total = 0;
@@ -32,9 +33,14 @@ async function purgeOldPhotos({ batch = 200 } = {}) {
 }
 
 function schedule() {
-  const run = () => purgeOldPhotos()
-    .then(n => { if (n) console.log(`${n} Fotos nach Ablauf der Frist gelöscht.`); })
-    .catch(e => console.warn('Foto-Bereinigung fehlgeschlagen:', e.message));
+  const run = () => Promise.all([
+    purgeOldPhotos()
+      .then(n => { if (n) console.log(`${n} Fotos nach Ablauf der Frist gelöscht.`); })
+      .catch(e => console.warn('Foto-Bereinigung fehlgeschlagen:', e.message)),
+    // Gespeicherte Suchbegriffe nach GEOCODER_CACHE_DAYS löschen (so in der Datenschutzerklärung angekündigt)
+    geocode.purgeCache()
+      .catch(e => console.warn('Such-Zwischenspeicher nicht bereinigt:', e.message)),
+  ]);
   setTimeout(run, 60 * 1000).unref();
   setInterval(run, 6 * 60 * 60 * 1000).unref();
 }

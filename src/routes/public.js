@@ -9,6 +9,7 @@ const { query } = require('../db');
 const storage = require('../storage');
 const { thumbKey } = storage;
 const osm = require('../osm');
+const geocode = require('../geocode');
 const { UUID, clean, machineFields } = require('../validate');
 
 const router = express.Router();
@@ -178,6 +179,23 @@ router.get('/osm',
   } catch (e) {
     console.warn('Overpass nicht erreichbar:', e.message);
     res.status(503).json({ error: 'OpenStreetMap ist gerade nicht erreichbar.' });
+  }
+});
+
+// ---------- Ortssuche (Weiterleitung an Nominatim, siehe src/geocode.js) ----------
+// Nur auf Absenden, keine Vorschläge beim Tippen (das verbietet die Nominatim-Nutzungsrichtlinie).
+router.get('/search',
+  limiter(20, 60 * 1000, 'Zu viele Suchanfragen. Bitte kurz warten.'),
+  async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (q.length < 2 || q.length > 200) return res.status(400).json({ error: 'Bitte 2 bis 200 Zeichen eingeben.' });
+  try {
+    const { results, cached } = await geocode.search(q);
+    res.set('Cache-Control', 'private, max-age=3600');
+    res.json({ results, cached });
+  } catch (e) {
+    if (!e.busy) console.warn('Ortssuche nicht erreichbar:', e.message);
+    res.status(503).json({ error: e.busy ? 'Die Suche ist gerade ausgelastet. Bitte gleich nochmal.' : 'Suche gerade nicht möglich.' });
   }
 });
 

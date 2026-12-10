@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const config = require('./config');
 const tiles = require('./tiles');
+const geocode = require('./geocode');
 
 const FIELDS = {
   name:   { env: 'LEGAL_NAME',     label: 'Vor- und Nachname', required: true },
@@ -43,6 +44,9 @@ function values() {
   v.retention = String(config.photo.retentionDays);
   v.backupDays = String(Number(process.env.BACKUP_KEEP_DAYS) || 14);
   v.tiles = tilesParagraph(tiles.resolve().legal);
+  const geo = geocode.settings();
+  v.geocoder = geo.name ? esc(geo.name) : todo('GEOCODER_NAME');
+  v.geocodeDays = String(geo.cacheDays);
   v.stand = esc(process.env.LEGAL_STAND || new Date().toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }));
   return v;
 }

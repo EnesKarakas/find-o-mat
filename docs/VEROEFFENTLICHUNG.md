@@ -98,7 +98,7 @@ docker compose -f docker-compose.prod.yml logs -f app
    Die Texte sind eine sorgfältige Vorlage, aber keine Rechtsberatung. Vor dem Start einmal prüfen lassen
    (z. B. mit einem Generator wie dem der eRecht24 oder durch einen Anwalt).
 2. ~~Fremde Dienste reduzieren~~ **Erledigt:** Schriften (Inter, Archivo) und Leaflet kommen vom eigenen Server
-   (npm-Pakete, ausgeliefert unter `/vendor/…`). Externe Anfragen gehen nur noch an Kartenkacheln, Ortssuche und Overpass (siehe Punkt 3).
+   (npm-Pakete, ausgeliefert unter `/vendor/…`). Der Browser lädt von außen nur noch die Kartenbilder; Ortssuche und Overpass laufen über den eigenen Server (siehe Punkt 3).
 3. **Kartenanbieter:** `tile.openstreetmap.org` erlaubt nur geringe Nutzung (Tile Usage Policy). Der Anbieter ist über
    `TILE_PROVIDER` in `.env` einstellbar; Datenschutzerklärung und Sicherheits-Header passen sich automatisch an.
    - **`maptiler`** (MapTiler AG, Schweiz): Konto unter https://cloud.maptiler.com, API-Schlüssel als `TILE_API_KEY`
@@ -110,7 +110,17 @@ docker compose -f docker-compose.prod.yml logs -f app
      Angaben für die Datenschutzerklärung (`TILE_PROVIDER_NAME`, `TILE_PROVIDER_ADDRESS`, `TILE_PRIVACY_URL`, bei
      Anbietern außerhalb der EU `TILE_PROVIDER_TRANSFER`). Vorlage in `.env.example`.
    Ist der Anbieter falsch eingestellt (z. B. Schlüssel fehlt), startet der Server nicht und nennt den Grund.
-   Die Ortssuche (Nominatim, max. 1 Anfrage pro Sekunde) und die öffentlichen Overpass-Server haben ähnliche Grenzen.
+   Die öffentlichen Overpass-Server haben ähnliche Grenzen.
+   **Ortssuche:** Der Browser fragt `/api/search`, der Server fragt Nominatim der OpenStreetMap Foundation
+   ([Nutzungsrichtlinie](https://operations.osmfoundation.org/policies/nominatim/)). Die Richtlinie erlaubt höchstens
+   1 Anfrage pro Sekunde **für die ganze Seite**, verlangt eine erkennbare Kennung (der Server schickt
+   `Find-O-Mat/1.0 (https://DOMAIN)`), Zwischenspeichern, die Namensnennung von OpenStreetMap und verbietet
+   Vorschläge beim Tippen. Das alles ist eingebaut: Suchen nur auf Absenden, Ergebnisse
+   `GEOCODER_CACHE_DAYS` Tage gespeichert (Standard 7), gleichzeitige gleiche Suchen werden zusammengefasst, und mehr
+   als 10 wartende Suchen werden mit „ausgelastet“ abgewiesen. Gilt nur, solange **eine** App-Instanz läuft; bei
+   mehreren Instanzen oder vielen Nutzern einen anderen Dienst nehmen: `GEOCODER_URL` (Nominatim-kompatibel, z. B.
+   ein bezahlter Anbieter oder ein eigener Nominatim-Server) und `GEOCODER_NAME` für die Datenschutzerklärung.
+   Die OpenStreetMap Foundation kann den Zugang ohne Vorwarnung sperren; der Wechsel geht dann ohne neue App-Version.
 4. **Nutzungsbedingungen** für Vorschläge: Wer ein Foto hochlädt, räumt dir das Recht ein, es zur Prüfung zu nutzen.
    Hinweis, keine Personen oder Kennzeichen zu fotografieren. Fotos mit erkennbaren Personen ablehnen.
 5. **Aufbewahrung:** Fotos abgelehnter Vorschläge werden sofort gelöscht, Fotos freigegebener Vorschläge automatisch

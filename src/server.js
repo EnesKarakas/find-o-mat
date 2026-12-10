@@ -7,6 +7,7 @@ const config = require('./config');
 const { migrate } = require('./db');
 const legal = require('./legal');
 const tiles = require('./tiles');
+const geocode = require('./geocode');
 const cleanup = require('./cleanup');
 
 const app = express();
@@ -20,7 +21,8 @@ const cspFor = t => [
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   `img-src 'self' data: blob: ${t.origins.join(' ')}`.trim(),
-  "connect-src 'self' https://nominatim.openstreetmap.org",
+  // Ortssuche und OpenStreetMap-Daten laufen über den eigenen Server
+  "connect-src 'self'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -98,6 +100,8 @@ async function start() {
   // Falsch eingestellter Kartenanbieter: lieber gar nicht starten als eine leere Karte zeigen
   const tileErrors = tiles.resolve().errors;
   if (tileErrors.length) throw new Error('Kartenanbieter: ' + tileErrors.join(' '));
+  const geoErrors = geocode.errors();
+  if (geoErrors.length) throw new Error('Ortssuche: ' + geoErrors.join(' '));
   await migrate({ log: m => console.log(m) });
   const gaps = legal.missing();
   if (gaps.length) console.warn(`Impressum/Datenschutz unvollständig, bitte in .env setzen: ${gaps.join(', ')}`);

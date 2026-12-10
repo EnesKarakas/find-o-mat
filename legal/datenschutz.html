@@ -68,8 +68,11 @@
     </p>
     <h3>Ortssuche</h3>
     <p>
-      Nur wenn du das Suchfeld nutzt, sendet dein Browser den Suchbegriff und deine IP-Adresse an den Suchdienst
-      Nominatim der OpenStreetMap Foundation. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.
+      Nur wenn du das Suchfeld nutzt, schickt dein Browser den Suchbegriff an diesen Server. Der Server fragt den
+      Suchdienst {{geocoder}} und übermittelt dabei <strong>nur den Suchbegriff</strong>, nicht deine IP-Adresse.
+      Damit gleiche Suchen den Dienst nicht erneut belasten, speichert der Server den Suchbegriff mit den Treffern
+      höchstens {{geocodeDays}} Tage, ohne Bezug zu dir. Gib deshalb bitte keine Namen oder andere persönliche Angaben
+      ins Suchfeld ein. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.
     </p>
     <h3>Automaten aus OpenStreetMap</h3>
     <p>
