@@ -45,6 +45,8 @@ const config = {
     maxUploadBytes: 12 * 1024 * 1024,
     maxEdge: 1600,
     quality: 80,
+    // Fotos freigegebener Vorschläge werden so viele Tage nach der Freigabe gelöscht
+    retentionDays: Number(env.PHOTO_RETENTION_DAYS) || 90,
   },
   session: {
     cookie: 'fom_admin',

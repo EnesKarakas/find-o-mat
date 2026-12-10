@@ -142,8 +142,10 @@ router.patch('/machines/:id', async (req, res) => {
     } else if (action === 'reject' || action === 'remove') {
       set('status', action === 'reject' ? 'rejected' : 'removed');
       sets.push('reviewed_at = now()'); set('reviewed_by', req.admin.id); set('review_note', note);
-      // Datensparsamkeit: Foto abgelehnter/entfernter Einträge wird gelöscht
+      // Datensparsamkeit: Foto und Bewertungen abgelehnter/entfernter Einträge werden gelöscht
       if (m.photo_key) { deletePhoto = m.photo_key; sets.push('photo_key = NULL'); }
+      await client.query('DELETE FROM votes WHERE machine_id = $1', [m.id]);
+      sets.push('works = 0', 'gone = 0');
     } else if (action === 'reset_reports') {
       sets.push('gone = 0', 'last_confirmed = now()');
       await client.query(`DELETE FROM votes WHERE machine_id = $1 AND vote = 'gone'`, [m.id]);

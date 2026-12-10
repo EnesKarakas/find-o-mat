@@ -35,9 +35,16 @@ find-o-mat.de {
 
 ### Vor dem Start erledigen (wichtig in Deutschland)
 
-1. **Impressum** (§ 5 DDG) und **Datenschutzerklärung** (DSGVO) als eigene Seiten, auf der Karte verlinkt.
-   Die Datenschutzerklärung muss erklären: Fotos (Zweck Prüfung, nur Admin, Löschung bei Ablehnung), Standortabfrage,
-   zufällige Geräte-ID, Server-Logs, und welche fremden Dienste Daten erhalten (siehe Punkt 2).
+1. **Impressum und Datenschutzerklärung:** Die Seiten gibt es unter `/impressum` und `/datenschutz`, verlinkt unten
+   rechts auf der Karte und im Vorschlagsformular. Deine Angaben trägst du **auf dem Server** in `.env` ein
+   (`LEGAL_NAME`, `LEGAL_STREET`, `LEGAL_CITY`, `LEGAL_EMAIL`, `LEGAL_HOSTER`, optional `LEGAL_PHONE`).
+   So stehen sie nicht im öffentlichen Repo. Fehlt etwas, zeigt die Seite einen gelben Platzhalter und der Server warnt beim Start.
+   Als Anschrift muss eine ladungsfähige Adresse stehen; wer die Privatadresse nicht zeigen möchte, kann einen
+   Impressums-Service mit Geschäftsadresse nutzen.
+   Die Datenschutzerklärung verspricht, dass Webserver-Protokolle nach höchstens 14 Tagen gelöscht werden:
+   Das im Reverse-Proxy (Caddy/nginx) so einstellen oder Protokolle dort ganz abschalten.
+   Die Texte sind eine sorgfältige Vorlage, aber keine Rechtsberatung. Vor dem Start einmal prüfen lassen
+   (z. B. mit einem Generator wie dem der eRecht24 oder durch einen Anwalt).
 2. ~~Fremde Dienste reduzieren~~ **Erledigt:** Schriften (Inter, Archivo) und Leaflet kommen vom eigenen Server
    (npm-Pakete, ausgeliefert unter `/vendor/…`). Externe Anfragen gehen nur noch an Kartenkacheln, Ortssuche und Overpass (siehe Punkt 3).
 3. **Kartenkacheln:** `tile.openstreetmap.org` erlaubt nur geringe Nutzung (Tile Usage Policy). Für eine öffentliche Seite
@@ -45,8 +52,8 @@ find-o-mat.de {
    Gleiches gilt für die Ortssuche über Nominatim (max. 1 Anfrage pro Sekunde) und die öffentlichen Overpass-Server.
 4. **Nutzungsbedingungen** für Vorschläge: Wer ein Foto hochlädt, räumt dir das Recht ein, es zur Prüfung zu nutzen.
    Hinweis, keine Personen oder Kennzeichen zu fotografieren. Fotos mit erkennbaren Personen ablehnen.
-5. **Aufbewahrung festlegen:** Fotos abgelehnter Vorschläge werden sofort gelöscht. Für freigegebene Vorschläge eine
-   Frist festlegen (z. B. 90 Tage) und in der Datenschutzerklärung nennen. Ein Lösch-Job dafür fehlt noch.
+5. **Aufbewahrung:** Fotos abgelehnter Vorschläge werden sofort gelöscht, Fotos freigegebener Vorschläge automatisch
+   nach `PHOTO_RETENTION_DAYS` (Standard 90 Tage). Der Wert erscheint so auch in der Datenschutzerklärung.
 6. **Auftragsverarbeitung (AVV)** mit Server-, Datenbank- und Speicheranbieter abschließen (bei EU-Anbietern meist ein Klick).
 
 ## Phase 2: App in den Stores (später)

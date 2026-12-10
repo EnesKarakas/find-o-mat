@@ -1,0 +1,54 @@
+/* Layout: einspaltige Textseite, schmale Lesebreite, Kopfzeile mit Rückweg zur Karte */
+:root {
+  --ink: #1d2a33;
+  --bg: #eef1f2;
+  --panel: #ffffff;
+  --line: #d5dcdf;
+  --muted: #5d6b73;
+  --accent: #f2b705;
+  --link: #0b5f8a;
+  --todo: #fff1b8;
+  --f-display: "Archivo Variable", "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e7ecee; --bg: #0f171c; --panel: #18232a; --line: #2b3a43; --muted: #9aa9b1;
+    --accent: #f5c02a; --link: #7cc3e8; --todo: #4a3d00;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 16px/1.6 var(--f-body); color: var(--ink); background: var(--bg); }
+a { color: var(--link); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.top {
+  position: sticky; top: 0; z-index: 1; background: var(--panel); border-bottom: 1px solid var(--line);
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+}
+.top-in { max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+.back { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: var(--ink); font-weight: 600; }
+.back svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.brand {
+  margin-left: auto; font-family: var(--f-display); font-weight: 800; font-stretch: 80%;
+  font-size: 13px; letter-spacing: .06em; text-transform: uppercase;
+  background: var(--ink); color: var(--panel); padding: 4px 8px; border-radius: 6px;
+}
+
+main {
+  max-width: 720px; margin: 0 auto;
+  padding: 28px max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 48px) max(16px, env(safe-area-inset-left, 0px));
+}
+h1 { font: 800 34px/1.1 var(--f-display); font-stretch: 85%; margin: 0 0 6px; text-wrap: balance; }
+h2 { font: 700 21px/1.25 var(--f-display); font-stretch: 90%; margin: 34px 0 8px; text-wrap: balance; }
+h3 { font-size: 16px; margin: 20px 0 4px; }
+p, ul { margin: 0 0 12px; max-width: 65ch; }
+ul { padding-left: 20px; }
+li + li { margin-top: 4px; }
+.stand { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+address { font-style: normal; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 0 0 12px; max-width: 65ch; }
+.todo { background: var(--todo); color: inherit; padding: 0 4px; border-radius: 4px; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 0 0 8px; padding: 0; list-style: none; }
+footer { max-width: 720px; margin: 0 auto; padding: 0 16px 40px; color: var(--muted); font-size: 14px; }

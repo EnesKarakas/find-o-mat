@@ -8,6 +8,7 @@ COPY db ./db
 COPY scripts ./scripts
 COPY public ./public
 COPY admin ./admin
+COPY legal ./legal
 RUN mkdir -p /app/storage && chown -R node:node /app/storage
 USER node
 EXPOSE 3000

@@ -272,6 +272,7 @@ legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
 .photo-pick:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 .hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
 .hint.center { text-align: center; margin-top: 12px; }
+.hint a { color: inherit; font-weight: 600; }
 
 /* ---------- Danke / Meine Vorschläge ---------- */
 .thanks { text-align: center; padding-top: 8px; }

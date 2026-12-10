@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Impressum – Find-O-Mat</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/fonts/inter/index.css">
+  <link rel="stylesheet" href="/vendor/fonts/archivo/wdth.css">
+  <link rel="stylesheet" href="/legal.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <a class="back" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Zur Karte</a>
+      <span class="brand">Find-O-Mat</span>
+    </div>
+  </header>
+
+  <main>
+    <h1>Impressum</h1>
+    <p class="stand">Angaben gemäß § 5 Digitale-Dienste-Gesetz (DDG)</p>
+
+    <h2>Anbieter</h2>
+    <address>
+      {{name}}<br>
+      {{street}}<br>
+      {{city}}<br>
+      Deutschland
+    </address>
+
+    <h2>Kontakt</h2>
+    <p>E-Mail: {{email}}<!--if:phone--><br>Telefon: {{phone}}<!--/if:phone--></p>
+
+    <h2>Verantwortlich für den Inhalt</h2>
+    <p>{{name}}, Anschrift wie oben.</p>
+
+    <h2>Inhalte von Nutzerinnen und Nutzern</h2>
+    <p>
+      Automaten können von Besucherinnen und Besuchern vorgeschlagen werden. Jeder Vorschlag wird vor der Veröffentlichung
+      geprüft. Trotzdem können Angaben veraltet sein, etwa wenn ein Automat abgebaut wurde. Falsche oder unzulässige Einträge
+      kannst du über „Nicht mehr da“ in der Karte oder per E-Mail melden. Wir entfernen sie dann umgehend.
+    </p>
+
+    <h2>Kartendaten</h2>
+    <p>
+      Kartendaten und ein Teil der Automaten stammen aus <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a>
+      (© OpenStreetMap-Mitwirkende, verfügbar unter der Open Database License).
+    </p>
+
+    <h2>Verbraucherstreitbeilegung</h2>
+    <p>Wir sind nicht verpflichtet und nicht bereit, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>
+  </main>
+
+  <footer><a href="/datenschutz">Datenschutzerklärung</a></footer>
+</body>
+</html>

@@ -75,6 +75,7 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
 }).addTo(map);
+map.attributionControl.setPrefix('<a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a>');
 
 const cluster = L.markerClusterGroup({
   maxClusterRadius: 48,

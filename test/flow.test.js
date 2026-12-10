@@ -160,4 +160,37 @@ test('Falsches Passwort und Abmelden', async () => {
   await adminFetch(cookie, '/logout', { method: 'POST' });
   assert.equal((await adminFetch(cookie, '/me')).status, 401);
 });
+
+test('Impressum und Datenschutz: Angaben aus der Umgebung, maskiert, Platzhalter für Fehlendes', async () => {
+  process.env.LEGAL_NAME = 'Erika <Muster>';
+  process.env.LEGAL_EMAIL = 'kontakt@example.de';
+  delete process.env.LEGAL_STREET;
+  delete process.env.LEGAL_PHONE;
+  const imp = await (await fetch(base + '/impressum')).text();
+  assert.match(imp, /Erika &lt;Muster&gt;/);
+  assert.match(imp, /mailto:kontakt@example\.de/);
+  assert.match(imp, /\[Straße und Hausnummer eintragen\]/);
+  assert.doesNotMatch(imp, /Telefon:/, 'leere Telefonnummer wird ausgeblendet');
+  assert.doesNotMatch(imp, /\{\{/);
+  const ds = await fetch(base + '/datenschutz');
+  assert.equal(ds.status, 200);
+  assert.match(await ds.text(), /90 Tage nach der Freigabe/);
+});
+
+test('Fotos freigegebener Einträge werden nach Ablauf der Frist gelöscht', async () => {
+  const { id } = await (await submit({ lat: 48.753, lng: 9.003, category: 'coffee', device: 'dev-3' })).json();
+  const cookie = await login();
+  await adminFetch(cookie, `/machines/${id}`, { method: 'PATCH', body: JSON.stringify({ action: 'approve' }) });
+  const key = (await db.query('SELECT photo_key FROM machines WHERE id = $1', [id])).rows[0].photo_key;
+  const { purgeOldPhotos } = require('../src/cleanup');
+
+  assert.equal(await purgeOldPhotos(), 0, 'frisch freigegebene Fotos bleiben');
+  await db.query(`UPDATE machines SET reviewed_at = now() - interval '91 days' WHERE id = $1`, [id]);
+  assert.equal(await purgeOldPhotos(), 1);
+  assert.ok(!fs.existsSync(path.join(storageDir, key)));
+  assert.ok(!fs.existsSync(path.join(storageDir, key.replace('.jpg', '_t.jpg'))));
+  const row = (await db.query('SELECT status, photo_key FROM machines WHERE id = $1', [id])).rows[0];
+  assert.equal(row.status, 'approved', 'Automat bleibt auf der Karte');
+  assert.equal(row.photo_key, null);
+});
 });

@@ -4,6 +4,8 @@ const express = require('express');
 const multer = require('multer');
 const config = require('./config');
 const { migrate } = require('./db');
+const legal = require('./legal');
+const cleanup = require('./cleanup');
 
 const app = express();
 app.disable('x-powered-by');
@@ -38,6 +40,9 @@ app.use('/api/admin', require('./routes/admin'));
 app.use('/api', require('./routes/public'));
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Nicht gefunden.' }));
 
+// Impressum und Datenschutz (Angaben aus LEGAL_* in .env)
+legal.routes(app);
+
 // Kartenbibliothek und Schriften vom eigenen Server (keine Daten an Google Fonts oder CDNs).
 // Versionen stehen in package.json.
 const VENDOR = {
@@ -68,6 +73,9 @@ app.use((err, req, res, _next) => {
 
 async function start() {
   await migrate({ log: m => console.log(m) });
+  const gaps = legal.missing();
+  if (gaps.length) console.warn(`Impressum/Datenschutz unvollständig, bitte in .env setzen: ${gaps.join(', ')}`);
+  cleanup.schedule();
   return new Promise(resolve => {
     const server = app.listen(config.port, '0.0.0.0', () => {
       console.log(`Find-O-Mat läuft auf http://localhost:${server.address().port}`);

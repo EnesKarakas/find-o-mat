@@ -41,6 +41,8 @@ Daten der alten Version (`data/machines.json`) übernimmt `npm run import:json` 
 | `src/auth.js` | Admin-Passwörter (scrypt) und Sitzungen (HttpOnly-Cookie) |
 | `src/storage.js` | Fotospeicher: lokaler Ordner oder S3-kompatibler Bucket |
 | `src/osm.js` | OpenStreetMap-Automaten über Overpass, zwischengespeichert in Postgres |
+| `src/legal.js`, `legal/` | Impressum und Datenschutz; persönliche Angaben kommen aus `LEGAL_*` in `.env` |
+| `src/cleanup.js` | Löscht Fotos freigegebener Vorschläge nach `PHOTO_RETENTION_DAYS` |
 | `db/migrations/` | Datenbankschema; wird beim Start automatisch angewendet |
 | `public/` | Webseite für Besucher |
 | `admin/` | Prüfbereich |

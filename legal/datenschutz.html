@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Datenschutz – Find-O-Mat</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/fonts/inter/index.css">
+  <link rel="stylesheet" href="/vendor/fonts/archivo/wdth.css">
+  <link rel="stylesheet" href="/legal.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <a class="back" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Zur Karte</a>
+      <span class="brand">Find-O-Mat</span>
+    </div>
+  </header>
+
+  <main>
+    <h1>Datenschutzerklärung</h1>
+    <p class="stand">Stand: {{stand}}</p>
+
+    <p>
+      Find-O-Mat zeigt Automaten auf einer Karte und nimmt Vorschläge für neue Automaten entgegen.
+      Wir verarbeiten dabei so wenige Daten wie möglich. Es gibt keine Benutzerkonten, keine Werbung,
+      kein Tracking und keine Analyse-Werkzeuge.
+    </p>
+
+    <ul class="toc">
+      <li><a href="#verantwortlich">Verantwortlich</a></li>
+      <li><a href="#hosting">Hosting</a></li>
+      <li><a href="#karte">Karte und Suche</a></li>
+      <li><a href="#standort">Standort</a></li>
+      <li><a href="#vorschlaege">Vorschläge und Fotos</a></li>
+      <li><a href="#bewertungen">Bewertungen</a></li>
+      <li><a href="#geraet">Speicher im Browser</a></li>
+      <li><a href="#rechte">Deine Rechte</a></li>
+    </ul>
+
+    <h2 id="verantwortlich">1. Verantwortlich</h2>
+    <address>
+      {{name}}<br>
+      {{street}}<br>
+      {{city}}<br>
+      E-Mail: {{email}}
+    </address>
+
+    <h2 id="hosting">2. Hosting und Server-Protokolle</h2>
+    <p>
+      Die Webseite läuft auf Servern von {{hoster}}. Beim Aufruf überträgt dein Browser technisch notwendige Daten,
+      insbesondere deine IP-Adresse, Datum und Uhrzeit, die aufgerufene Adresse und die Browser-Kennung.
+      Diese Daten brauchen wir, um die Seite auszuliefern und vor Missbrauch zu schützen
+      (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse an einem sicheren Betrieb).
+    </p>
+    <p>
+      Zum Schutz vor Spam zählt der Server, wie viele Vorschläge und Bewertungen von einer IP-Adresse kommen.
+      Diese Zählung liegt nur im Arbeitsspeicher und verfällt nach spätestens einer Stunde.
+      Protokolle des Webservers werden nach höchstens 14 Tagen gelöscht.
+      Mit dem Hosting-Anbieter besteht ein Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO).
+    </p>
+
+    <h2 id="karte">3. Kartendarstellung, Ortssuche und Automaten-Daten</h2>
+    <h3>Kartenbilder</h3>
+    <p>
+      Die Kartenbilder lädt dein Browser direkt von der OpenStreetMap Foundation (St John’s Innovation Centre, Cowley Road,
+      Cambridge, CB4 0WS, Vereinigtes Königreich). Dabei erhält die OpenStreetMap Foundation deine IP-Adresse und den
+      angezeigten Kartenausschnitt. Für das Vereinigte Königreich besteht ein Angemessenheitsbeschluss der EU-Kommission.
+      Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (Darstellung der Karte, ohne die der Dienst nicht funktioniert).
+      Details: <a href="https://osmfoundation.org/wiki/Privacy_Policy" rel="noopener">Datenschutzrichtlinie der OpenStreetMap Foundation</a>.
+    </p>
+    <h3>Ortssuche</h3>
+    <p>
+      Nur wenn du das Suchfeld nutzt, sendet dein Browser den Suchbegriff und deine IP-Adresse an den Suchdienst
+      Nominatim der OpenStreetMap Foundation. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.
+    </p>
+    <h3>Automaten aus OpenStreetMap</h3>
+    <p>
+      Bereits bekannte Automaten fragt unser Server bei öffentlichen OpenStreetMap-Diensten (Overpass) ab.
+      Dabei wird nur der Kartenausschnitt übermittelt, keine Daten über dich.
+    </p>
+
+    <h2 id="standort">4. Dein Standort</h2>
+    <p>
+      Wenn du es in deinem Browser erlaubst, nutzt die Seite deinen Standort, um die Karte dort zu öffnen und Entfernungen
+      anzuzeigen. Die Position wird nur in deinem Browser verwendet und nicht an uns übertragen.
+      Um die Automaten in der Nähe zu laden, erhält unser Server den sichtbaren Kartenausschnitt; dieser wird nicht gespeichert.
+      Du kannst die Freigabe jederzeit in den Browser-Einstellungen zurücknehmen (Art. 6 Abs. 1 lit. a DSGVO).
+    </p>
+
+    <h2 id="vorschlaege">5. Vorschläge und Fotos</h2>
+    <p>Wenn du einen Automaten vorschlägst, speichern wir:</p>
+    <ul>
+      <li>die Position des Automaten, die gewählte Kategorie und deine freiwilligen Angaben (Bezeichnung, Angebot, Bezahlung, Hinweis),</li>
+      <li>ein Foto des Automaten,</li>
+      <li>eine zufällige Geräte-Kennung (siehe Abschnitt 7) und den Zeitpunkt.</li>
+    </ul>
+    <p>
+      <strong>Das Foto dient nur zur Prüfung</strong> und ist ausschließlich für unser Prüfteam sichtbar. Es wird nicht
+      veröffentlicht und nicht weitergegeben. Beim Hochladen wird das Foto verkleinert und alle eingebetteten Zusatzdaten
+      (zum Beispiel GPS-Position, Aufnahmezeit, Kameramodell) werden entfernt.
+      Bitte fotografiere nur den Automaten und keine Personen oder Kfz-Kennzeichen.
+      Fotos, auf denen Personen erkennbar sind, lehnen wir ab.
+    </p>
+    <p>Speicherdauer der Fotos:</p>
+    <ul>
+      <li>Abgelehnter Vorschlag: Das Foto wird sofort bei der Entscheidung gelöscht.</li>
+      <li>Freigegebener Vorschlag: Das Foto wird {{retention}} Tage nach der Freigabe automatisch gelöscht.</li>
+    </ul>
+    <p>
+      Freigegebene Automaten erscheinen ohne Foto und ohne Geräte-Kennung öffentlich auf der Karte.
+      Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (Betrieb einer verlässlichen, geprüften Automatenkarte).
+    </p>
+
+    <h2 id="bewertungen">6. Bewertungen</h2>
+    <p>
+      Wenn du „Funktioniert“ oder „Nicht mehr da“ tippst, speichern wir deine Bewertung zusammen mit der zufälligen
+      Geräte-Kennung, damit jedes Gerät einen Automaten nur einmal bewerten kann.
+      Die Bewertungen werden gelöscht, wenn der Automat entfernt wird.
+    </p>
+
+    <h2 id="geraet">7. Speicher in deinem Browser</h2>
+    <p>Die Seite setzt keine Cookies für Besucher. Im lokalen Speicher deines Browsers (localStorage) legt sie ab:</p>
+    <ul>
+      <li>eine zufällige Geräte-Kennung, die keinen Bezug zu deiner Person hat (Schutz vor doppelten Bewertungen und Spam),</li>
+      <li>den zuletzt angezeigten Kartenausschnitt,</li>
+      <li>die Liste deiner eigenen Vorschläge und Bewertungen, damit du ihren Stand sehen kannst.</li>
+    </ul>
+    <p>
+      Diese Speicherung ist für die von dir genutzten Funktionen erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).
+      Du kannst sie jederzeit löschen, indem du die Website-Daten in deinem Browser entfernst.
+    </p>
+
+    <h2 id="rechte">8. Deine Rechte</h2>
+    <p>Du hast das Recht auf</p>
+    <ul>
+      <li>Auskunft über deine gespeicherten Daten (Art. 15 DSGVO),</li>
+      <li>Berichtigung (Art. 16 DSGVO) und Löschung (Art. 17 DSGVO),</li>
+      <li>Einschränkung der Verarbeitung (Art. 18 DSGVO) und Datenübertragbarkeit (Art. 20 DSGVO),</li>
+      <li>Widerspruch gegen Verarbeitungen auf Grundlage berechtigter Interessen (Art. 21 DSGVO),</li>
+      <li>Widerruf einer Einwilligung mit Wirkung für die Zukunft (Art. 7 Abs. 3 DSGVO).</li>
+    </ul>
+    <p>
+      Schreib dazu an {{email}}. Da wir keine Namen speichern, hilft es, wenn du ungefähr angibst,
+      wann und wo du einen Automaten vorgeschlagen hast.
+    </p>
+    <p>
+      Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei der Behörde
+      des Bundeslandes, in dem du wohnst.
+    </p>
+  </main>
+
+  <footer><a href="/impressum">Impressum</a></footer>
+</body>
+</html>
