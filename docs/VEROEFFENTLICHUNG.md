@@ -18,7 +18,7 @@ Stand: Dezember 2026. Zuerst als Webseite, später als App in den Stores.
 |---|---|
 | `caddy` | HTTPS mit automatischem Let's-Encrypt-Zertifikat, leitet an die App weiter. Einzige offene Ports: 80 und 443. Keine Zugriffsprotokolle, IP-Adressen in Fehlermeldungen gekürzt. |
 | `app` | Find-O-Mat (`NODE_ENV=production`, Secure-Cookies, HSTS). Nur intern erreichbar. |
-| `db` | Postgres 16 mit eigenem Passwort, nur intern erreichbar. |
+| `db` | Postgres 16, nur intern erreichbar. Die App nutzt eine eigene Rolle ohne Superuser-Rechte; der Superuser `postgres` kann sich nur lokal im Container anmelden. |
 | `backup` | Sichert täglich um 2 Uhr UTC Datenbank und Fotos nach `backups/` und löscht Sicherungen nach `BACKUP_KEEP_DAYS` (Standard 14) Tagen. |
 
 Alle Container starten nach einem Absturz oder Server-Neustart von selbst. Logs sind pro Container auf 30 MB begrenzt.
@@ -32,12 +32,20 @@ Alle Container starten nach einem Absturz oder Server-Neustart von selbst. Logs 
    curl -fsSL https://get.docker.com | sh
    ufw allow OpenSSH && ufw allow 80,443/tcp && ufw allow 443/udp && ufw enable
    ```
+   Sobald die Anmeldung mit deinem SSH-Schlüssel klappt, Passwort-Anmeldungen abschalten
+   (schützt vor automatisierten Passwort-Rateversuchen, die jeden Server im Internet treffen):
+   ```
+   printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' > /etc/ssh/sshd_config.d/00-find-o-mat.conf
+   systemctl reload ssh
+   ```
+   Vorher in einem **zweiten** Terminal prüfen, dass die Anmeldung per Schlüssel funktioniert, sonst sperrst du dich aus.
 3. Projekt holen und Einstellungen eintragen:
    ```
    git clone https://github.com/EnesKarakas/find-o-mat.git && cd find-o-mat
    cp .env.production.example .env
    openssl rand -hex 24        # Ausgabe als POSTGRES_PASSWORD eintragen
    nano .env                   # DOMAIN, POSTGRES_PASSWORD und LEGAL_* ausfüllen
+   chmod 600 .env              # Passwort nur für root lesbar
    ```
 4. Starten und dein Admin-Konto anlegen (fragt das Passwort verdeckt ab):
    ```
@@ -51,9 +59,13 @@ Alle Container starten nach einem Absturz oder Server-Neustart von selbst. Logs 
 
 ```
 cd find-o-mat && git pull
-docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml pull --ignore-buildable
+docker compose -f docker-compose.prod.yml build --pull
+docker compose -f docker-compose.prod.yml up -d
 ```
 
+Damit kommen auch Sicherheitsupdates für Caddy, Postgres und Node an. Am besten einmal im Monat ausführen,
+außerdem Ubuntu aktuell halten (`apt update && apt upgrade`; Sicherheitsupdates installiert Ubuntu standardmäßig automatisch).
 Datenbank-Änderungen laufen beim Start automatisch. Die Seite ist dabei nur wenige Sekunden weg.
 
 ### Sicherungen

@@ -26,6 +26,8 @@ router.get('/machines', async (req, res) => {
   const bbox = String(req.query.bbox || '').split(',').map(Number);
   if (bbox.length !== 4 || !bbox.every(Number.isFinite)) return res.status(400).json({ error: 'bbox=s,w,n,e fehlt.' });
   const [s, w, n, e] = bbox;
+  // Vertauschte Ecken würden sonst die Größenprüfung umgehen und die ganze Welt abfragen
+  if (s > n || w > e || s < -90 || n > 90 || w < -180 || e > 180) return res.status(400).json({ error: 'Ungültiger Kartenausschnitt.' });
   if (n - s > 2 || e - w > 3) return res.json([]); // zu großer Ausschnitt: Karte zeigt Zoom-Hinweis
   const r = await query(
     `SELECT ${PUBLIC_COLS} FROM machines
@@ -40,6 +42,40 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: config.photo.maxUploadBytes, files: 1, fields: 20, fieldSize: 2000 },
 });
+
+// Nur gängige Fotoformate dekodieren. SVG, TIFF, HEIF usw. werden gar nicht erst an die
+// Bildbibliotheken gegeben (weniger Angriffsfläche bei künftigen Lücken in libvips & Co.).
+const PHOTO_FORMATS = ['jpeg', 'png', 'webp'];
+const PIXEL_LIMIT = 60_000_000;
+
+// Bildverarbeitung braucht viel Speicher: höchstens 2 Fotos gleichzeitig, bis zu 20 warten.
+function semaphore(max, queueMax) {
+  let active = 0;
+  const waiting = [];
+  return async fn => {
+    if (active >= max) {
+      if (waiting.length >= queueMax) throw Object.assign(new Error('ausgelastet'), { busy: true });
+      await new Promise(resolve => waiting.push(resolve));
+    } else active++;
+    try { return await fn(); } finally {
+      const next = waiting.shift();
+      if (next) next(); else active--;
+    }
+  };
+}
+const imageSlot = semaphore(2, 20);
+
+async function processPhoto(buffer) {
+  const meta = await sharp(buffer, { limitInputPixels: PIXEL_LIMIT }).metadata();
+  if (!PHOTO_FORMATS.includes(meta.format)) throw new Error('Format nicht erlaubt: ' + meta.format);
+  const img = sharp(buffer, { failOn: 'error', limitInputPixels: PIXEL_LIMIT }).rotate();
+  const jpeg = await img.clone()
+    .resize({ width: config.photo.maxEdge, height: config.photo.maxEdge, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: config.photo.quality, mozjpeg: true })
+    .toBuffer();
+  const thumb = await img.clone().resize({ width: 240, height: 240, fit: 'cover' }).jpeg({ quality: 70 }).toBuffer();
+  return { jpeg, thumb };
+}
 
 router.post('/submissions',
   limiter(config.limits.submissionsPerHour, 60 * 60 * 1000, 'Zu viele Vorschläge in kurzer Zeit. Bitte später erneut versuchen.'),
@@ -60,13 +96,9 @@ router.post('/submissions',
     // Bild prüfen und neu kodieren: entfernt EXIF/GPS-Metadaten, dreht nach Ausrichtung, verkleinert
     let jpeg, thumb;
     try {
-      const img = sharp(req.file.buffer, { failOn: 'error', limitInputPixels: 60_000_000 }).rotate();
-      jpeg = await img.clone()
-        .resize({ width: config.photo.maxEdge, height: config.photo.maxEdge, fit: 'inside', withoutEnlargement: true })
-        .jpeg({ quality: config.photo.quality, mozjpeg: true })
-        .toBuffer();
-      thumb = await img.clone().resize({ width: 240, height: 240, fit: 'cover' }).jpeg({ quality: 70 }).toBuffer();
-    } catch {
+      ({ jpeg, thumb } = await imageSlot(() => processPhoto(req.file.buffer)));
+    } catch (e) {
+      if (e.busy) return res.status(503).json({ error: 'Gerade sehr viel los. Bitte in einer Minute erneut senden.' });
       return res.status(400).json({ error: 'Das Foto konnte nicht gelesen werden. Bitte als JPG, PNG oder WebP senden.' });
     }
 
@@ -123,9 +155,22 @@ router.post('/machines/:id/vote',
   });
 
 // ---------- OpenStreetMap-Daten ----------
-router.get('/osm', async (req, res) => {
+// Rasterzellen à 0,05°: gültig sind nur Zellen auf der Erde, und alle angefragten Zellen
+// müssen nah beieinander liegen. Sonst ließe sich mit zwei weit entfernten Zellen eine
+// Overpass-Abfrage über die halbe Welt auslösen.
+const CELL_MAX_Y = Math.round(90 / config.osm.cellDeg), CELL_MAX_X = Math.round(180 / config.osm.cellDeg);
+const CELL_SPAN = 16;
+
+router.get('/osm',
+  limiter(60, 60 * 1000, 'Zu viele Kartenanfragen. Bitte kurz warten.'),
+  async (req, res) => {
   const keys = [...new Set(String(req.query.cells || '').split(',').filter(k => /^-?\d{1,4}:-?\d{1,4}$/.test(k)))];
   if (!keys.length || keys.length > 40) return res.status(400).json({ error: 'Bitte näher heranzoomen.' });
+  const cells = keys.map(k => k.split(':').map(Number));
+  const ys = cells.map(c => c[0]), xs = cells.map(c => c[1]);
+  const valid = cells.every(([y, x]) => y >= -CELL_MAX_Y && y < CELL_MAX_Y && x >= -CELL_MAX_X && x < CELL_MAX_X);
+  if (!valid || Math.max(...ys) - Math.min(...ys) >= CELL_SPAN || Math.max(...xs) - Math.min(...xs) >= CELL_SPAN)
+    return res.status(400).json({ error: 'Bitte näher heranzoomen.' });
   try {
     const data = await osm.cellsFor(keys);
     res.set('Cache-Control', 'public, max-age=600');

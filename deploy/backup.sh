@@ -6,6 +6,8 @@
 #
 # Sicherungen älter als BACKUP_KEEP_DAYS werden gelöscht (steht so in der Datenschutzerklärung).
 set -u
+# Sicherungen enthalten alle Daten: nur für root lesbar
+umask 077
 KEEP_DAYS="${BACKUP_KEEP_DAYS:-14}"
 HOUR_UTC="${BACKUP_HOUR_UTC:-2}"
 DIR=/backups

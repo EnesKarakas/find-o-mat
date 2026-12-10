@@ -61,8 +61,9 @@ const VIEWS = {
 
 router.get('/machines', async (req, res) => {
   const v = VIEWS[req.query.view] || VIEWS.pending;
-  const limit = Math.min(Number(req.query.limit) || 50, 200);
-  const offset = Math.max(Number(req.query.offset) || 0, 0);
+  const int = (v, def, min, max) => { const n = Math.trunc(Number(v)); return Number.isFinite(n) ? Math.min(Math.max(n, min), max) : def; };
+  const limit = int(req.query.limit, 50, 1, 200);
+  const offset = int(req.query.offset, 0, 0, 1_000_000);
   const r = await query(
     `SELECT ${ADMIN_COLS} FROM machines m LEFT JOIN admins a ON a.id = m.reviewed_by
      WHERE ${v.where} ORDER BY ${v.order} LIMIT $1 OFFSET $2`, [limit, offset]);
@@ -150,7 +151,15 @@ router.patch('/machines/:id', async (req, res) => {
       sets.push('gone = 0', 'last_confirmed = now()');
       await client.query(`DELETE FROM votes WHERE machine_id = $1 AND vote = 'gone'`, [m.id]);
     }
-    if (sets.length) await client.query(`UPDATE machines SET ${sets.join(', ')} WHERE id = $1`, vals);
+    if (sets.length) {
+      // Nur ändern, wenn der Status noch derselbe ist (zwei Admins gleichzeitig, doppelter Klick)
+      vals.push(m.status);
+      const u = await client.query(`UPDATE machines SET ${sets.join(', ')} WHERE id = $1 AND status = $${vals.length}`, vals);
+      if (!u.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Der Eintrag wurde inzwischen geändert. Bitte neu laden.' });
+      }
+    }
     await client.query('COMMIT');
   } catch (e) {
     await client.query('ROLLBACK');

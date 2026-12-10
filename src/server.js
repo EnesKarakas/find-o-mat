@@ -2,6 +2,7 @@
 const path = require('path');
 const express = require('express');
 const multer = require('multer');
+const rateLimit = require('express-rate-limit');
 const config = require('./config');
 const { migrate } = require('./db');
 const legal = require('./legal');
@@ -29,12 +30,23 @@ app.use((req, res, next) => {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'geolocation=(self), camera=(self)',
+    'X-Frame-Options': 'DENY',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-origin',
   });
   if (config.isProd) res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   next();
 });
 
 app.use(express.json({ limit: '20kb' }));
+
+// Grobe Obergrenze für alle API-Anfragen je IP (IPv6: je /56-Netz), schützt die Datenbank vor Fluten.
+// Großzügig, weil sich im Mobilfunk viele Nutzer eine IP teilen.
+app.use('/api', rateLimit({
+  windowMs: 5 * 60 * 1000, limit: Number(process.env.LIMIT_API_PER_5MIN) || 1500,
+  standardHeaders: 'draft-7', legacyHeaders: false,
+  message: { error: 'Zu viele Anfragen. Bitte kurz warten.' },
+}));
 
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api', require('./routes/public'));
@@ -67,6 +79,10 @@ app.use((err, req, res, _next) => {
     return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({ error: msg });
   }
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Ungültige Anfrage.' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Anfrage zu groß.' });
+  // Andere Fehler durch die Anfrage selbst (z. B. kaputte URL-Kodierung): kein Serverfehler
+  const status = err.status || err.statusCode;
+  if (status >= 400 && status < 500) return res.status(status).json({ error: 'Ungültige Anfrage.' });
   console.error(`${req.method} ${req.path}:`, err);
   res.status(500).json({ error: 'Serverfehler. Bitte später erneut versuchen.' });
 });

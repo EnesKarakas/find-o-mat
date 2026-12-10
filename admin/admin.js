@@ -240,7 +240,8 @@ function renderDetail(m) {
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
   for (const n of m.nearby) {
     L.circleMarker([n.lat, n.lng], { radius: 7, color: '#1d2a33', weight: 2, fillColor: n.status === 'approved' ? '#c3ccd1' : '#7cc3e8', fillOpacity: 1 })
-      .bindTooltip(`${titleOf(n)} · ${STATUS[n.status]}`).addTo(map);
+      // Als Text-Element übergeben: Leaflet würde einen String als HTML einsetzen (Name kommt vom Nutzer)
+      .bindTooltip(el('span', {}, `${titleOf(n)} · ${STATUS[n.status]}`)).addTo(map);
   }
   L.circleMarker([m.lat, m.lng], { radius: 10, color: '#1d2a33', weight: 3, fillColor: '#f2b705', fillOpacity: 1 })
     .bindTooltip('Dieser Eintrag').addTo(map);

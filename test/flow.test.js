@@ -14,6 +14,7 @@ const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fom-test-'));
 process.env.DATABASE_URL = BASE_URL.replace(/\/[^/]+$/, '/' + TEST_DB);
 process.env.STORAGE_DIR = storageDir;
 process.env.PORT = '0';
+process.env.LIMIT_SUBMISSIONS_PER_HOUR = '100';
 
 let server, base, db, auth, sharp;
 const ADMIN = { email: 'pruefer@find-o-mat.test', password: require('crypto').randomBytes(16).toString('hex') };
@@ -195,5 +196,52 @@ test('Fotos freigegebener Einträge werden nach Ablauf der Frist gelöscht', asy
   const row = (await db.query('SELECT status, photo_key FROM machines WHERE id = $1', [id])).rows[0];
   assert.equal(row.status, 'approved', 'Automat bleibt auf der Karte');
   assert.equal(row.photo_key, null);
+});
+
+test('Sicherheit: manipulierte Anfragen werden abgewiesen, ohne Serverfehler', async () => {
+  // Vertauschte Kartenecken dürfen die Größenbegrenzung nicht umgehen
+  assert.equal((await fetch(`${base}/api/machines?bbox=90,180,-90,-180`)).status, 400);
+  // OSM-Proxy: weit auseinanderliegende Zellen (Abfrage über die halbe Welt) und Zellen außerhalb der Erde
+  assert.equal((await fetch(`${base}/api/osm?cells=0:0,1000:3000`)).status, 400);
+  assert.equal((await fetch(`${base}/api/osm?cells=9999:0`)).status, 400);
+  // Zu große JSON-Anfrage: 413 statt Serverfehler
+  const big = await fetch(`${base}/api/machines/${require('crypto').randomUUID()}/vote`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ x: 'a'.repeat(30000) }) });
+  assert.equal(big.status, 413);
+  // Kaputt kodierter Cookie: abgemeldet statt Serverfehler
+  assert.equal((await fetch(base + '/api/admin/me', { headers: { Cookie: 'fom_admin=%E0%A4%A' } })).status, 401);
+  // Kaputte URL-Kodierung
+  assert.ok((await fetch(base + '/%E0%A4%A')).status < 500);
+  // Unsinnige Seitenzahlen im Admin-Bereich
+  const cookie = await login();
+  assert.equal((await adminFetch(cookie, '/machines?limit=-5&offset=1e400')).status, 200);
+  // Sicherheits-Header
+  const h = (await fetch(base + '/')).headers;
+  assert.equal(h.get('x-frame-options'), 'DENY');
+  assert.match(h.get('content-security-policy'), /script-src 'self'/);
+});
+
+test('Sicherheit: nur echte Fotos (JPEG/PNG/WebP) werden verarbeitet', async () => {
+  const send = async (buf, type, name) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries({ lat: 48.751, lng: 9.001, category: 'snacks', device: 'dev-sec' })) fd.append(k, v);
+    fd.append('photo', new Blob([buf], { type }), name);
+    return fetch(base + '/api/submissions', { method: 'POST', body: fd });
+  };
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><rect width="900" height="900" fill="red"/></svg>';
+  assert.equal((await send(svg, 'image/jpeg', 'tarnung.jpg')).status, 400, 'SVG als JPG getarnt');
+  const tiff = await sharp({ create: { width: 800, height: 600, channels: 3, background: '#0a0' } }).tiff().toBuffer();
+  assert.equal((await send(tiff, 'image/tiff', 'a.tiff')).status, 400, 'TIFF');
+  assert.equal((await send('kein Bild', 'image/png', 'a.png')).status, 400, 'Text als PNG');
+  const png = await sharp({ create: { width: 800, height: 600, channels: 3, background: '#00a' } }).png().toBuffer();
+  assert.equal((await send(png, 'image/png', 'a.png')).status, 202, 'PNG bleibt erlaubt');
+});
+
+test('Sicherheit: zwei gleichzeitige Entscheidungen – nur eine gewinnt', async () => {
+  const { id } = await (await submit({ lat: 48.752, lng: 9.002, category: 'drinks', device: 'dev-race' })).json();
+  const cookie = await login();
+  const act = action => adminFetch(cookie, `/machines/${id}`, { method: 'PATCH', body: JSON.stringify({ action }) });
+  const codes = (await Promise.all([act('approve'), act('reject')])).map(r => r.status).sort();
+  assert.deepEqual(codes, [200, 409]);
 });
 });
