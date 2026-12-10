@@ -8,6 +8,7 @@ const { migrate } = require('./db');
 const legal = require('./legal');
 const tiles = require('./tiles');
 const geocode = require('./geocode');
+const osm = require('./osm');
 const cleanup = require('./cleanup');
 
 const app = express();
@@ -102,10 +103,13 @@ async function start() {
   if (tileErrors.length) throw new Error('Kartenanbieter: ' + tileErrors.join(' '));
   const geoErrors = geocode.errors();
   if (geoErrors.length) throw new Error('Ortssuche: ' + geoErrors.join(' '));
+  const osmErrors = osm.errors();
+  if (osmErrors.length) throw new Error('OSM-Import: ' + osmErrors.join(' '));
   await migrate({ log: m => console.log(m) });
   const gaps = legal.missing();
   if (gaps.length) console.warn(`Impressum/Datenschutz unvollständig, bitte in .env setzen: ${gaps.join(', ')}`);
   cleanup.schedule();
+  osm.schedule(); // OSM-Automaten wöchentlich importieren (OSM_IMPORT_DAYS)
   return new Promise(resolve => {
     const server = app.listen(config.port, '0.0.0.0', () => {
       console.log(`Find-O-Mat läuft auf http://localhost:${server.address().port}`);

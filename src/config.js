@@ -58,11 +58,10 @@ const config = {
     votesPerHour: 60,
     loginPer15Min: 10,
   },
+  // Rastergröße für das Nachladen der OSM-Automaten (muss zu public/app.js passen).
+  // Import-Einstellungen (OSM_IMPORT_*) stehen in src/osm.js.
   osm: {
     cellDeg: 0.05,
-    ttlHours: 24,
-    endpoints: (env.OVERPASS_URLS || 'https://overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter,https://overpass.private.coffee/api/interpreter')
-      .split(',').map(s => s.trim()).filter(Boolean),
   },
 };
 

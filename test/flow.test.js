@@ -15,6 +15,7 @@ process.env.DATABASE_URL = BASE_URL.replace(/\/[^/]+$/, '/' + TEST_DB);
 process.env.STORAGE_DIR = storageDir;
 process.env.PORT = '0';
 process.env.LIMIT_SUBMISSIONS_PER_HOUR = '100';
+process.env.OSM_IMPORT_DAYS = '0'; // kein automatischer OSM-Import während der Tests
 
 let server, base, db, auth, sharp;
 const ADMIN = { email: 'pruefer@find-o-mat.test', password: require('crypto').randomBytes(16).toString('hex') };
@@ -399,5 +400,177 @@ test('Ortssuche: falsche Einstellung wird beim Start erkannt', () => {
   assert.deepEqual(check('http://127.0.0.1:8080/search'), []);
   assert.ok(check('http://geo.example.de/search').length);
   assert.ok(check('kein-link').length);
+});
+
+// Baut eine echte kleine OSM-PBF-Datei (Dateikopf + Datenblöcke mit DenseNodes), wie Geofabrik sie liefert
+function makePbf(blocks) {
+  const zlib = require('zlib');
+  const vint = n => { const o = []; while (n >= 128) { o.push((n % 128) | 128); n = Math.floor(n / 128); } o.push(n); return Buffer.from(o); };
+  const zig = n => (n >= 0 ? n * 2 : -n * 2 - 1);
+  const bytes = (no, b) => Buffer.concat([vint(no * 8 + 2), vint(b.length), b]);
+  const num = (no, n) => Buffer.concat([vint(no * 8), vint(n)]);
+  const packed = (no, ns) => bytes(no, Buffer.concat(ns.map(vint)));
+  const file = (type, raw) => {
+    const blob = Buffer.concat([num(2, raw.length), bytes(3, zlib.deflateSync(raw))]);
+    const head = Buffer.concat([bytes(1, Buffer.from(type)), num(3, blob.length)]);
+    const len = Buffer.alloc(4); len.writeUInt32BE(head.length);
+    return Buffer.concat([len, head, blob]);
+  };
+  // Mit Feldern, die der Leser überspringen muss (Begrenzung, Programmname, Zeitstempel) – wie in echten Dateien
+  const header = Buffer.concat([
+    bytes(1, Buffer.concat([num(1, zig(58e8)), num(2, zig(158e8)), num(3, zig(55e9)), num(4, zig(47e9))])),
+    ...['OsmSchema-V0.6', 'DenseNodes'].map(f => bytes(4, Buffer.from(f))),
+    bytes(5, Buffer.from('Sort.Type_then_ID')), bytes(16, Buffer.from('osmium/1.16.0')), num(32, 1765000000),
+  ]);
+  const data = blocks.map(nodes => {
+    const strings = [''];
+    const idx = x => { let i = strings.indexOf(x); if (i < 0) { strings.push(x); i = strings.length - 1; } return i; };
+    const ids = [], lats = [], lons = [], kv = [];
+    let pid = 0, pla = 0, plo = 0;
+    for (const n of nodes) {
+      const la = Math.round(n.lat * 1e7), lo = Math.round(n.lon * 1e7);
+      ids.push(zig(n.id - pid)); lats.push(zig(la - pla)); lons.push(zig(lo - plo));
+      pid = n.id; pla = la; plo = lo;
+      for (const [k, v] of Object.entries(n.tags)) kv.push(idx(k), idx(v));
+      kv.push(0);
+    }
+    const info = bytes(5, packed(1, nodes.map(() => 3)));   // denseinfo (Versionen), wird übersprungen
+    const dense = Buffer.concat([packed(1, ids), info, packed(8, lats), packed(9, lons), packed(10, kv)]);
+    const st = Buffer.concat(strings.map(x => bytes(1, Buffer.from(x))));
+    return file('OSMData', Buffer.concat([bytes(1, st), bytes(2, bytes(2, dense)), num(17, 100), num(18, 1000)]));
+  });
+  return Buffer.concat([file('OSMHeader', header), ...data]);
+}
+
+test('OSM-Import: wöchentlich komplett von Geofabrik in die Datenbank, Karte liest nur von dort', async () => {
+  const http = require('http');
+  const osm = require('../src/osm');
+  const vm = (id, lat, lon, tags) => ({ id, lat, lon, tags: { amenity: 'vending_machine', ...tags } });
+  const full = () => [
+    [vm(1, 48.78, 9.18, { vending: 'drinks', name: 'Bahnhof', 'payment:coins': 'yes', fixme: 'prüfen' }),
+     { id: 7, lat: 48.7, lon: 9.1, tags: { shop: 'bakery', name: 'Bäckerei' } },
+     vm(2, 48.1, 7, { vending: 'cigarettes' })],
+    [{ id: 8, lat: 50, lon: 8, tags: { shop: 'kiosk' } }],                                 // Block ohne Automaten
+    [vm(3, 47.5, 8.5, { vending: 'food', name: 'Ä Ö Ü ß' }), vm(12345678901, -33.9, -18.4, { vending: 'coffee' })],
+  ];
+  let world = full(), status = 200, cut = 0;
+  const calls = [];
+  const fake = http.createServer((req, res) => {
+    calls.push({ url: req.url, ua: req.headers['user-agent'] });
+    if (req.url === '/index.json') {
+      const pbfUrl = name => `http://127.0.0.1:${fake.address().port}/${name}.osm.pbf`;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ features: [
+        { properties: { id: 'germany', parent: 'europe', 'iso3166-1:alpha2': ['DE'], urls: { pbf: pbfUrl('germany') } } },
+        { properties: { id: 'bremen', parent: 'germany', urls: { pbf: pbfUrl('bremen') } } },
+      ] }));
+    }
+    if (status !== 200) { res.writeHead(status); return res.end(); }
+    const file = makePbf(world);
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+    res.end(cut ? file.subarray(0, file.length - cut) : file);
+  });
+  await new Promise(r => fake.listen(0, '127.0.0.1', r));
+  Object.assign(process.env, { OSM_IMPORT_INDEX_URL: `http://127.0.0.1:${fake.address().port}/index.json`, OSM_IMPORT_AREAS: 'DE', OSM_IMPORT_DAYS: '7' });
+  const quiet = { log: () => {} };
+  const count = async () => (await db.query('SELECT count(*)::int AS n FROM osm_machines')).rows[0].n;
+  const cells = async keys => (await fetch(`${base}/api/osm?cells=${keys}`)).json();
+  try {
+    delete process.env.OSM_IMPORT_DAYS;
+    assert.equal(osm.settings().days, 0, 'in der Entwicklung kein automatischer Import');
+    process.env.OSM_IMPORT_DAYS = '7';
+    assert.equal(await osm.isDue(), true, 'ohne Daten: sofort importieren');
+
+    // Erster Import: nur Automaten, Tags verschlankt, Umlaute und große IDs/negative Koordinaten korrekt
+    let r = await osm.runImport(quiet);
+    assert.deepEqual(r, { ok: true, count: 4, removed: 0 });
+    assert.deepEqual(calls.map(c => c.url), ['/index.json', '/germany.osm.pbf'], 'DE → Geofabrik-Gebiet germany');
+    assert.ok(calls.every(c => /^Find-O-Mat\//.test(c.ua)));
+    const rows = (await db.query('SELECT osm_type, osm_id::text AS id, lat, lng, tags FROM osm_machines ORDER BY osm_id')).rows;
+    assert.deepEqual(rows.map(x => x.id), ['1', '2', '3', '12345678901']);
+    assert.deepEqual(rows[3], { osm_type: 'n', id: '12345678901', lat: -33.9, lng: -18.4, tags: { vending: 'coffee' } });
+    assert.equal(rows[2].tags.name, 'Ä Ö Ü ß');
+
+    // Karte liest aus der Datenbank, ohne Anfrage nach außen
+    const before = calls.length;
+    assert.deepEqual((await cells('975:183'))['975:183'],
+      [{ type: 'n', id: 1, lat: 48.78, lon: 9.18, tags: { vending: 'drinks', name: 'Bahnhof', 'payment:coins': 'yes' } }]);
+    assert.equal(calls.length, before, 'Kartenanfragen dürfen keinen externen Dienst erreichen');
+
+    // Wochenrhythmus: frisch → nicht fällig; nach einer Woche nachts → fällig, tagsüber nicht
+    const at = (days, hour) => { const d = new Date(Date.now() + days * 86400000); d.setUTCHours(hour, 0, 0, 0); return d; };
+    assert.equal(await osm.isDue(), false);
+    assert.equal(await osm.isDue(at(3, 2)), false);
+    assert.equal(await osm.isDue(at(8, 2)), true);
+    assert.equal(await osm.isDue(at(8, 12)), false);
+
+    // Zweiter Import: Gelöschtes verschwindet, Geändertes wird übernommen, Neues kommt dazu
+    world = full();
+    world[0] = world[0].filter(n => n.id !== 2);
+    world[0][0].tags.name = 'Hauptbahnhof';
+    world[1].push(vm(5, 48.5, 8, { vending: 'coffee' }));
+    r = await osm.runImport(quiet);
+    assert.deepEqual(r, { ok: true, count: 4, removed: 1 });
+    assert.equal((await cells('975:183'))['975:183'][0].tags.name, 'Hauptbahnhof');
+    assert.equal((await db.query('SELECT 1 FROM osm_machines WHERE osm_id = 2')).rowCount, 0);
+
+    // Abgebrochener Download: Import scheitert, nichts wird gelöscht
+    world = full();
+    cut = 100;
+    await assert.rejects(osm.runImport(quiet), /unvollständig/);
+    cut = 0;
+    assert.equal(await count(), 4);
+    assert.equal((await db.query('SELECT ok FROM osm_imports ORDER BY id DESC LIMIT 1')).rows[0].ok, false);
+
+    // Nach einem Fehlschlag frühestens 6 Stunden später neu versuchen (Zeiten in der Datenbank zurückdrehen)
+    const night = at(0, 3);
+    await db.query(`UPDATE osm_imports SET started_at = started_at - interval '10 days', finished_at = finished_at - interval '10 days' WHERE ok`);
+    await db.query('UPDATE osm_imports SET started_at = $1 WHERE NOT ok', [new Date(night - 2 * 3600000)]);
+    assert.equal(await osm.isDue(night), false, 'nach einem Fehlschlag nicht sofort erneut');
+    await db.query('UPDATE osm_imports SET started_at = $1 WHERE NOT ok', [new Date(night - 7 * 3600000)]);
+    assert.equal(await osm.isDue(night), true);
+
+    // Server liefert keine PBF-Datei bzw. Fehler
+    status = 503;
+    await assert.rejects(osm.runImport(quiet), /fehlgeschlagen \(503\)/);
+    status = 200;
+
+    // Auffällig wenige Automaten: lieber alten Stand behalten
+    world = [[vm(1, 48.78, 9.18, {})]];
+    await assert.rejects(osm.runImport(quiet), /Nur 1 statt bisher 4/);
+    assert.equal(await count(), 4);
+
+    // Unbekanntes Gebiet: Fehler, bevor irgendetwas geladen wird
+    process.env.OSM_IMPORT_AREAS = 'DE,XX';
+    calls.length = 0;
+    await assert.rejects(osm.runImport(quiet), /Gebiet XX bei Geofabrik nicht gefunden/);
+    assert.deepEqual(calls.map(c => c.url), ['/index.json']);
+
+    // Geofabrik-Name statt Ländercode
+    world = full();
+    process.env.OSM_IMPORT_AREAS = 'bremen';
+    calls.length = 0;
+    assert.equal((await osm.runImport(quiet)).ok, true);
+    assert.deepEqual(calls.map(c => c.url), ['/index.json', '/bremen.osm.pbf']);
+    process.env.OSM_IMPORT_AREAS = 'DE';
+
+    // Zwei Importe gleichzeitig (z. B. zwei Server-Instanzen): nur einer läuft
+    const both = await Promise.all([osm.runImport(quiet), osm.runImport(quiet)]);
+    assert.equal(both.filter(x => x.skipped).length, 1);
+    assert.equal(both.filter(x => x.ok).length, 1);
+
+    // Einstellungen prüfen
+    assert.deepEqual(osm.errors(), []);
+    process.env.OSM_IMPORT_AREAS = 'DE,AT,baden-wuerttemberg';
+    assert.deepEqual(osm.errors(), []);
+    process.env.OSM_IMPORT_AREAS = 'DE,Deutschland';
+    assert.match(osm.errors()[0], /Deutschland/);
+
+    assert.match(await (await fetch(base + '/datenschutz')).text(), /keine Daten an OpenStreetMap übermittelt/);
+  } finally {
+    for (const k of ['OSM_IMPORT_INDEX_URL', 'OSM_IMPORT_AREAS']) delete process.env[k];
+    process.env.OSM_IMPORT_DAYS = '0';
+    fake.close();
+  }
 });
 });

@@ -40,7 +40,7 @@ Daten der alten Version (`data/machines.json`) übernimmt `npm run import:json` 
 | `src/routes/admin.js` | Anmeldung, Warteschlange, Foto-Abruf, Entscheidungen |
 | `src/auth.js` | Admin-Passwörter (scrypt) und Sitzungen (HttpOnly-Cookie) |
 | `src/storage.js` | Fotospeicher: lokaler Ordner oder S3-kompatibler Bucket |
-| `src/osm.js` | OpenStreetMap-Automaten über Overpass, zwischengespeichert in Postgres |
+| `src/osm.js`, `src/pbf.js` | OpenStreetMap-Automaten: wöchentlicher Import aus dem Geofabrik-Datenauszug (`OSM_IMPORT_AREAS`), Karte liest nur aus Postgres. Sofort: `npm run osm-import` |
 | `src/legal.js`, `legal/` | Impressum und Datenschutz; persönliche Angaben kommen aus `LEGAL_*` in `.env` |
 | `src/tiles.js` | Kartenanbieter (`TILE_PROVIDER`: osm, maptiler, custom), liefert `/config.js` und die erlaubten Bildquellen |
 | `src/geocode.js` | Ortssuche über den eigenen Server (`/api/search`): Zwischenspeicher, max. 1 Anfrage/Sekunde an Nominatim |

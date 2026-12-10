@@ -85,6 +85,10 @@ L.tileLayer(TILES.url, {
 }).addTo(map);
 map.setMaxZoom(TILES.maxZoom || 19);
 map.attributionControl.setPrefix('<a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a>');
+// Die Automaten-Daten stammen aus OpenStreetMap (ODbL): Nennung auch dann, wenn der Kartenanbieter sie nicht schon zeigt
+if (!/openstreetmap/i.test(TILES.attribution || '')) {
+  map.attributionControl.addAttribution('Automaten: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap-Mitwirkende</a>');
+}
 // Manche Anbieter (z. B. MapTiler im kostenlosen Tarif) verlangen ihr Logo auf der Karte
 if (TILES.logo) {
   const logo = L.control({ position: 'bottomleft' });
@@ -172,6 +176,7 @@ function status(msg, ms = 0) {
 // ---------- Daten laden ----------
 const CELL = 0.05; // Grad – muss zum Server passen
 let osmAgain = false;
+const OSM_TYPES = { n: 'node', w: 'way', r: 'relation' };
 
 function osmCategory(tags) {
   const vals = (tags.vending || '').split(';').map(s => s.trim()).filter(Boolean);
@@ -211,7 +216,7 @@ async function loadOsm() {
         const category = osmCategory(t);
         if (!category) continue;
         upsert({
-          id: 'osm-' + n.id, osmId: n.id, source: 'osm', lat: n.lat, lng: n.lon, category,
+          id: 'osm-' + (n.type || 'n') + n.id, osmId: n.id, osmType: n.type || 'n', source: 'osm', lat: n.lat, lng: n.lon, category,
           name: t.name || t.brand || t.operator || '',
           products: productsDe(t.vending || ''),
           note: t.description || t.note || '',
@@ -226,7 +231,7 @@ async function loadOsm() {
   }
   osmBusy = false;
   renderChips();
-  status(ok ? '' : 'OpenStreetMap ist gerade nicht erreichbar. Eigene Einträge werden weiter angezeigt.', ok ? 0 : 6000);
+  status(ok ? '' : 'Automaten aus OpenStreetMap konnten gerade nicht geladen werden.', ok ? 0 : 6000);
   if (ok && osmAgain) { osmAgain = false; loadOsm(); }
   if (!ok) { clearTimeout(loadOsm.retry); loadOsm.retry = setTimeout(loadOsm, 20000); } // später erneut versuchen
 }
@@ -350,7 +355,7 @@ function openDetail(item) {
       try { if (navigator.share) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); e.target.textContent = 'Link kopiert'; } } catch {}
     } }, 'Teilen'),
     item.source === 'osm'
-      ? el('a', { class: 'btn', href: `https://www.openstreetmap.org/node/${item.osmId}`, target: '_blank', rel: 'noopener' }, 'In OSM ansehen')
+      ? el('a', { class: 'btn', href: `https://www.openstreetmap.org/${OSM_TYPES[item.osmType] || 'node'}/${item.osmId}`, target: '_blank', rel: 'noopener' }, 'In OSM ansehen')
       : el('a', { class: 'btn', href: `https://www.openstreetmap.org/?mlat=${item.lat}&mlon=${item.lng}#map=19/${item.lat}/${item.lng}`, target: '_blank', rel: 'noopener' }, 'Größere Karte'),
   );
 

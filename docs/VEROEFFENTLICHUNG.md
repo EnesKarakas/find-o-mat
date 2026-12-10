@@ -98,7 +98,7 @@ docker compose -f docker-compose.prod.yml logs -f app
    Die Texte sind eine sorgfältige Vorlage, aber keine Rechtsberatung. Vor dem Start einmal prüfen lassen
    (z. B. mit einem Generator wie dem der eRecht24 oder durch einen Anwalt).
 2. ~~Fremde Dienste reduzieren~~ **Erledigt:** Schriften (Inter, Archivo) und Leaflet kommen vom eigenen Server
-   (npm-Pakete, ausgeliefert unter `/vendor/…`). Der Browser lädt von außen nur noch die Kartenbilder; Ortssuche und Overpass laufen über den eigenen Server (siehe Punkt 3).
+   (npm-Pakete, ausgeliefert unter `/vendor/…`). Der Browser lädt von außen nur noch die Kartenbilder; Ortssuche und OpenStreetMap-Automaten laufen über den eigenen Server (siehe Punkt 3).
 3. **Kartenanbieter:** `tile.openstreetmap.org` erlaubt nur geringe Nutzung (Tile Usage Policy). Der Anbieter ist über
    `TILE_PROVIDER` in `.env` einstellbar; Datenschutzerklärung und Sicherheits-Header passen sich automatisch an.
    - **`maptiler`** (MapTiler AG, Schweiz): Konto unter https://cloud.maptiler.com, API-Schlüssel als `TILE_API_KEY`
@@ -110,7 +110,23 @@ docker compose -f docker-compose.prod.yml logs -f app
      Angaben für die Datenschutzerklärung (`TILE_PROVIDER_NAME`, `TILE_PROVIDER_ADDRESS`, `TILE_PRIVACY_URL`, bei
      Anbietern außerhalb der EU `TILE_PROVIDER_TRANSFER`). Vorlage in `.env.example`.
    Ist der Anbieter falsch eingestellt (z. B. Schlüssel fehlt), startet der Server nicht und nennt den Grund.
-   Die öffentlichen Overpass-Server haben ähnliche Grenzen.
+   **Automaten aus OpenStreetMap:** Der Server lädt **einmal pro Woche nachts** den OpenStreetMap-Datenauszug der
+   Gebiete aus `OSM_IMPORT_AREAS` von [Geofabrik](https://download.geofabrik.de) (Standard `DE`; auch `DE,AT,CH`
+   oder Geofabrik-Namen wie `bayern`) und übernimmt alle Automaten in die Datenbank (`OSM_IMPORT_DAYS`, Standard 7).
+   Die Datei wird schon beim Herunterladen gefiltert und nirgends gespeichert; der Server braucht dafür keinen
+   zusätzlichen Speicherplatz. Für Deutschland sind das rund **4,6 GB Download pro Woche** (etwa 20 GB im Monat);
+   prüfe, ob der Servertarif eingehenden Datenverkehr begrenzt. Mit einzelnen Bundesländern wird es weniger.
+   Die Karte liest nur aus der Datenbank; Nutzer lösen nie eine Anfrage bei OpenStreetMap-Diensten aus.
+   Die öffentlichen Overpass-Server sind dafür nicht geeignet: Sie sind für Menschen gedacht und sperren
+   automatisierte Nutzer ([Regeln](https://dev.overpass-api.de/overpass-doc/en/preface/commons.html)).
+   - Erster Import: startet zwei Minuten nach dem ersten Serverstart von selbst und dauert je nach Leitung einige
+     Minuten. Bis dahin zeigt die Karte nur die eigenen Einträge.
+   - Sofort importieren, z. B. nach Änderung der Gebiete:
+     `docker compose -f docker-compose.prod.yml exec app node scripts/osm-import.js`
+   - Kontrolle: `docker compose -f docker-compose.prod.yml logs app | grep OSM-Import`
+   - Schlägt ein Import fehl (z. B. Download abgebrochen) oder kommen auffällig wenige Automaten zurück, bleibt der
+     alte Stand erhalten; der nächste Versuch folgt frühestens nach 6 Stunden (nachts).
+   - Außerhalb der eingestellten Gebiete zeigt die Karte nur die eigenen Einträge.
    **Ortssuche:** Der Browser fragt `/api/search`, der Server fragt Nominatim der OpenStreetMap Foundation
    ([Nutzungsrichtlinie](https://operations.osmfoundation.org/policies/nominatim/)). Die Richtlinie erlaubt höchstens
    1 Anfrage pro Sekunde **für die ganze Seite**, verlangt eine erkennbare Kennung (der Server schickt

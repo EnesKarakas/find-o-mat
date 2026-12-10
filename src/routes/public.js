@@ -155,10 +155,10 @@ router.post('/machines/:id/vote',
     res.json(r.rows[0]);
   });
 
-// ---------- OpenStreetMap-Daten ----------
+// ---------- OpenStreetMap-Daten (wöchentlich importiert, siehe src/osm.js) ----------
 // Rasterzellen à 0,05°: gültig sind nur Zellen auf der Erde, und alle angefragten Zellen
 // müssen nah beieinander liegen. Sonst ließe sich mit zwei weit entfernten Zellen eine
-// Overpass-Abfrage über die halbe Welt auslösen.
+// Datenbankabfrage über die halbe Welt auslösen.
 const CELL_MAX_Y = Math.round(90 / config.osm.cellDeg), CELL_MAX_X = Math.round(180 / config.osm.cellDeg);
 const CELL_SPAN = 16;
 
@@ -174,11 +174,11 @@ router.get('/osm',
     return res.status(400).json({ error: 'Bitte näher heranzoomen.' });
   try {
     const data = await osm.cellsFor(keys);
-    res.set('Cache-Control', 'public, max-age=600');
+    res.set('Cache-Control', 'public, max-age=3600');
     res.json(data);
   } catch (e) {
-    console.warn('Overpass nicht erreichbar:', e.message);
-    res.status(503).json({ error: 'OpenStreetMap ist gerade nicht erreichbar.' });
+    console.warn('OSM-Automaten nicht lesbar:', e.message);
+    res.status(503).json({ error: 'Automaten aus OpenStreetMap konnten nicht geladen werden.' });
   }
 });
 
