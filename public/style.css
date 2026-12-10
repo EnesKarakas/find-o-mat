@@ -47,6 +47,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 }
 .leaflet-control-attribution { font-size: 10px; }
 .leaflet-bottom.leaflet-right { margin-bottom: calc(var(--sab)); }
+/* Anbieter-Logo links über dem Listen-Knopf (der sitzt bei --sab + 96px, 50px hoch) */
+.leaflet-bottom.leaflet-left { margin-bottom: calc(var(--sab) + 146px); }
 
 /* ---------- Kopfzeile ---------- */
 .top {
@@ -290,3 +292,7 @@ legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
 .st-bad { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
 .mine-link { margin-top: 14px; }
 .thanks .actions .btn { white-space: nowrap; padding: 0 10px; }
+
+/* Logo des Kartenanbieters (Pflicht bei manchen Tarifen) */
+.tile-logo { display: block; line-height: 0; opacity: .9; }
+.tile-logo img { display: block; }

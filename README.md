@@ -42,6 +42,7 @@ Daten der alten Version (`data/machines.json`) übernimmt `npm run import:json` 
 | `src/storage.js` | Fotospeicher: lokaler Ordner oder S3-kompatibler Bucket |
 | `src/osm.js` | OpenStreetMap-Automaten über Overpass, zwischengespeichert in Postgres |
 | `src/legal.js`, `legal/` | Impressum und Datenschutz; persönliche Angaben kommen aus `LEGAL_*` in `.env` |
+| `src/tiles.js` | Kartenanbieter (`TILE_PROVIDER`: osm, maptiler, custom), liefert `/config.js` und die erlaubten Bildquellen |
 | `src/cleanup.js` | Löscht Fotos freigegebener Vorschläge nach `PHOTO_RETENTION_DAYS` |
 | `db/migrations/` | Datenbankschema; wird beim Start automatisch angewendet |
 | `public/` | Webseite für Besucher |

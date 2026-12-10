@@ -71,11 +71,27 @@ const el = (tag, attrs = {}, ...kids) => {
 // ---------- Karte ----------
 const last = store.get('view', { lat: 52.5208, lng: 13.4094, z: 15 });
 const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([last.lat, last.lng], last.z);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19,
+// Kartenanbieter kommt vom Server (/config.js, eingestellt über TILE_PROVIDER in .env)
+const TILES = window.FOM_CONFIG?.tiles || {
+  url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+};
+L.tileLayer(TILES.url, {
+  maxZoom: TILES.maxZoom || 19,
+  tileSize: TILES.tileSize || 256,
+  zoomOffset: TILES.zoomOffset || 0,
+  crossOrigin: TILES.crossOrigin || false,
+  attribution: TILES.attribution,
 }).addTo(map);
+map.setMaxZoom(TILES.maxZoom || 19);
 map.attributionControl.setPrefix('<a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a>');
+// Manche Anbieter (z. B. MapTiler im kostenlosen Tarif) verlangen ihr Logo auf der Karte
+if (TILES.logo) {
+  const logo = L.control({ position: 'bottomleft' });
+  logo.onAdd = () => el('a', { class: 'tile-logo', href: TILES.logo.href, target: '_blank', rel: 'noopener' },
+    el('img', { src: TILES.logo.src, alt: TILES.logo.alt, width: '67', height: '20' }));
+  logo.addTo(map);
+}
 
 const cluster = L.markerClusterGroup({
   maxClusterRadius: 48,

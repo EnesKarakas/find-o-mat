@@ -244,4 +244,57 @@ test('Sicherheit: zwei gleichzeitige Entscheidungen – nur eine gewinnt', async
   const codes = (await Promise.all([act('approve'), act('reject')])).map(r => r.status).sort();
   assert.deepEqual(codes, [200, 409]);
 });
+
+test('Kartenanbieter: Vorlagen und Fehler in der Einstellung', () => {
+  const tiles = require('../src/tiles');
+  const osm = tiles.resolve({});
+  assert.deepEqual(osm.errors, []);
+  assert.deepEqual(osm.origins, ['https://tile.openstreetmap.org']);
+
+  assert.match(tiles.resolve({ TILE_PROVIDER: 'maptiler' }).errors[0], /TILE_API_KEY/);
+  const mt = tiles.resolve({ TILE_PROVIDER: 'maptiler', TILE_API_KEY: 'abc123' });
+  assert.deepEqual(mt.errors, []);
+  assert.equal(mt.url, 'https://api.maptiler.com/maps/streets-v4/{z}/{x}/{y}.png?key=abc123');
+  assert.equal(mt.tileSize, 512);
+  assert.equal(mt.zoomOffset, -1);
+  assert.ok(mt.logo, 'kostenloser Tarif zeigt das Logo');
+  assert.equal(tiles.resolve({ TILE_PROVIDER: 'maptiler', TILE_API_KEY: 'x', TILE_LOGO: 'false' }).logo, null);
+
+  const sub = tiles.resolve({ TILE_PROVIDER: 'custom', TILE_URL: 'https://{s}.tiles.example.de/{z}/{x}/{y}.png', TILE_ATTRIBUTION: '© Beispiel' });
+  assert.deepEqual(sub.errors, []);
+  assert.deepEqual(sub.origins, ['https://*.tiles.example.de']);
+  assert.ok(tiles.resolve({ TILE_PROVIDER: 'custom', TILE_URL: 'http://unsicher.example.de/{z}/{x}/{y}.png', TILE_ATTRIBUTION: 'x' }).errors.length);
+  assert.ok(tiles.resolve({ TILE_PROVIDER: 'custom', TILE_URL: 'https://example.de/karte.png', TILE_ATTRIBUTION: 'x' }).errors.length);
+  assert.ok(tiles.resolve({ TILE_PROVIDER: 'custom' }).errors.length >= 2);
+  const unknown = tiles.resolve({ TILE_PROVIDER: 'gibtsnicht' });
+  assert.match(unknown.errors[0], /Unbekannter TILE_PROVIDER/);
+  assert.deepEqual(unknown.origins, ['https://tile.openstreetmap.org'], 'fällt sicher auf OSM zurück');
+});
+
+test('Kartenanbieter: Umstellung wirkt auf Karte, CSP und Datenschutzerklärung', async () => {
+  const get = async p => { const r = await fetch(base + p); return { text: await r.text(), csp: r.headers.get('content-security-policy') }; };
+  let cfg = await get('/config.js');
+  assert.match(cfg.text, /^window\.FOM_CONFIG = /);
+  assert.match(cfg.text, /tile\.openstreetmap\.org/);
+  assert.match(cfg.csp, /img-src 'self' data: blob: https:\/\/tile\.openstreetmap\.org/);
+  assert.match((await get('/datenschutz')).text, /OpenStreetMap Foundation \(St John/);
+
+  Object.assign(process.env, { TILE_PROVIDER: 'maptiler', TILE_API_KEY: 'testkey42' });
+  try {
+    cfg = await get('/config.js');
+    const conf = JSON.parse(cfg.text.replace(/^window\.FOM_CONFIG = /, '').replace(/;\s*$/, ''));
+    assert.equal(conf.tiles.url, 'https://api.maptiler.com/maps/streets-v4/{z}/{x}/{y}.png?key=testkey42');
+    assert.equal(conf.tiles.logo.href, 'https://www.maptiler.com/');
+    assert.equal(conf.tiles.legal, undefined, 'Rechtstexte gehören nicht in die Browser-Konfiguration');
+    assert.match(cfg.csp, /img-src 'self' data: blob: https:\/\/api\.maptiler\.com;/);
+    assert.doesNotMatch(cfg.csp, /tile\.openstreetmap\.org/);
+    const ds = (await get('/datenschutz')).text;
+    assert.match(ds, /von der MapTiler AG \(Zugerstrasse 22, 6314 Unterägeri, Schweiz\)/);
+    assert.match(ds, /Für die Schweiz besteht ein Angemessenheitsbeschluss/);
+    assert.doesNotMatch(ds, /St John/);
+  } finally {
+    delete process.env.TILE_PROVIDER;
+    delete process.env.TILE_API_KEY;
+  }
+});
 });

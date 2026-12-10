@@ -6,19 +6,20 @@ const rateLimit = require('express-rate-limit');
 const config = require('./config');
 const { migrate } = require('./db');
 const legal = require('./legal');
+const tiles = require('./tiles');
 const cleanup = require('./cleanup');
 
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', config.trustProxy);
 
-// Sicherheits-Header
-const CSP = [
+// Sicherheits-Header. Kartenbilder dürfen nur vom eingestellten Anbieter kommen (TILE_PROVIDER).
+const cspFor = t => [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
-  "img-src 'self' data: blob: https://tile.openstreetmap.org",
+  `img-src 'self' data: blob: ${t.origins.join(' ')}`.trim(),
   "connect-src 'self' https://nominatim.openstreetmap.org",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -26,7 +27,7 @@ const CSP = [
 ].join('; ');
 app.use((req, res, next) => {
   res.set({
-    'Content-Security-Policy': CSP,
+    'Content-Security-Policy': cspFor(tiles.resolve()),
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'geolocation=(self), camera=(self)',
@@ -54,6 +55,12 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Nicht gefunden.' }
 
 // Impressum und Datenschutz (Angaben aus LEGAL_* in .env)
 legal.routes(app);
+
+// Einstellungen für die Karte im Browser (Kartenanbieter aus TILE_* in .env)
+app.get('/config.js', (_req, res) => {
+  res.type('application/javascript').set('Cache-Control', config.isProd ? 'public, max-age=300' : 'no-store');
+  res.send(`window.FOM_CONFIG = ${JSON.stringify({ tiles: tiles.clientConfig() })};\n`);
+});
 
 // Kartenbibliothek und Schriften vom eigenen Server (keine Daten an Google Fonts oder CDNs).
 // Versionen stehen in package.json.
@@ -88,6 +95,9 @@ app.use((err, req, res, _next) => {
 });
 
 async function start() {
+  // Falsch eingestellter Kartenanbieter: lieber gar nicht starten als eine leere Karte zeigen
+  const tileErrors = tiles.resolve().errors;
+  if (tileErrors.length) throw new Error('Kartenanbieter: ' + tileErrors.join(' '));
   await migrate({ log: m => console.log(m) });
   const gaps = legal.missing();
   if (gaps.length) console.warn(`Impressum/Datenschutz unvollständig, bitte in .env setzen: ${gaps.join(', ')}`);

@@ -99,9 +99,18 @@ docker compose -f docker-compose.prod.yml logs -f app
    (z. B. mit einem Generator wie dem der eRecht24 oder durch einen Anwalt).
 2. ~~Fremde Dienste reduzieren~~ **Erledigt:** Schriften (Inter, Archivo) und Leaflet kommen vom eigenen Server
    (npm-Pakete, ausgeliefert unter `/vendor/…`). Externe Anfragen gehen nur noch an Kartenkacheln, Ortssuche und Overpass (siehe Punkt 3).
-3. **Kartenkacheln:** `tile.openstreetmap.org` erlaubt nur geringe Nutzung (Tile Usage Policy). Für eine öffentliche Seite
-   einen Kachel-Anbieter mit Vertrag nutzen (z. B. MapTiler, Stadia Maps, Thunderforest) oder Kacheln selbst hosten.
-   Gleiches gilt für die Ortssuche über Nominatim (max. 1 Anfrage pro Sekunde) und die öffentlichen Overpass-Server.
+3. **Kartenanbieter:** `tile.openstreetmap.org` erlaubt nur geringe Nutzung (Tile Usage Policy). Der Anbieter ist über
+   `TILE_PROVIDER` in `.env` einstellbar; Datenschutzerklärung und Sicherheits-Header passen sich automatisch an.
+   - **`maptiler`** (MapTiler AG, Schweiz): Konto unter https://cloud.maptiler.com, API-Schlüssel als `TILE_API_KEY`
+     eintragen und im MapTiler-Konto **auf deine Domain beschränken** (der Schlüssel ist im Browser sichtbar, das ist
+     bei Kartenkacheln normal). Der kostenlose Tarif ist nur für nicht-kommerzielle Nutzung und verlangt das
+     MapTiler-Logo, das die Karte dann unten links zeigt. Bei kommerzieller Nutzung einen bezahlten Tarif wählen und
+     `TILE_LOGO=false` setzen.
+   - **`custom`**: jeder andere Anbieter oder ein eigener Kachel-Server über `TILE_URL`, `TILE_ATTRIBUTION` und die
+     Angaben für die Datenschutzerklärung (`TILE_PROVIDER_NAME`, `TILE_PROVIDER_ADDRESS`, `TILE_PRIVACY_URL`, bei
+     Anbietern außerhalb der EU `TILE_PROVIDER_TRANSFER`). Vorlage in `.env.example`.
+   Ist der Anbieter falsch eingestellt (z. B. Schlüssel fehlt), startet der Server nicht und nennt den Grund.
+   Die Ortssuche (Nominatim, max. 1 Anfrage pro Sekunde) und die öffentlichen Overpass-Server haben ähnliche Grenzen.
 4. **Nutzungsbedingungen** für Vorschläge: Wer ein Foto hochlädt, räumt dir das Recht ein, es zur Prüfung zu nutzen.
    Hinweis, keine Personen oder Kennzeichen zu fotografieren. Fotos mit erkennbaren Personen ablehnen.
 5. **Aufbewahrung:** Fotos abgelehnter Vorschläge werden sofort gelöscht, Fotos freigegebener Vorschläge automatisch

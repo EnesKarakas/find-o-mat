@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const config = require('./config');
+const tiles = require('./tiles');
 
 const FIELDS = {
   name:   { env: 'LEGAL_NAME',     label: 'Vor- und Nachname', required: true },
@@ -16,6 +17,21 @@ const FIELDS = {
 };
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const todo = label => `<mark class="todo">[${esc(label)} eintragen]</mark>`;
+
+// Abschnitt „Kartenbilder“ passend zum eingestellten Kartenanbieter (src/tiles.js)
+function tilesParagraph(l) {
+  const who = l.who ? esc(l.who) : todo('TILE_PROVIDER_NAME');
+  const fromWho = l.fromWho ? esc(l.fromWho) : todo('TILE_PROVIDER_NAME');
+  const address = l.address ? esc(l.address) : todo('TILE_PROVIDER_ADDRESS');
+  const link = l.privacyUrl && /^https:\/\//.test(l.privacyUrl)
+    ? `<a href="${esc(l.privacyUrl)}" rel="noopener">Datenschutzhinweise des Anbieters</a>` : todo('TILE_PRIVACY_URL');
+  return `Die Kartenbilder lädt dein Browser direkt von ${fromWho} (${address}). `
+    + `Dabei erhält ${who} deine IP-Adresse und den angezeigten Kartenausschnitt. `
+    + (l.transfer ? esc(l.transfer) + ' ' : '')
+    + 'Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (Darstellung der Karte, ohne die der Dienst nicht funktioniert). '
+    + `Details: ${link}.`;
+}
 
 function values() {
   const v = {};
@@ -26,6 +42,7 @@ function values() {
   }
   v.retention = String(config.photo.retentionDays);
   v.backupDays = String(Number(process.env.BACKUP_KEEP_DAYS) || 14);
+  v.tiles = tilesParagraph(tiles.resolve().legal);
   v.stand = esc(process.env.LEGAL_STAND || new Date().toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }));
   return v;
 }

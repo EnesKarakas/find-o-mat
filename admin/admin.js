@@ -237,7 +237,9 @@ function renderDetail(m) {
   // Karte: Vorschlag (gelb) und Einträge in der Nähe
   if (state.map) state.map.remove();
   const map = state.map = L.map(mapBox, { zoomControl: true, attributionControl: true }).setView([m.lat, m.lng], 18);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  const tl = window.FOM_CONFIG?.tiles || { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', maxZoom: 19, attribution: '© OpenStreetMap' };
+  L.tileLayer(tl.url, { maxZoom: tl.maxZoom || 19, tileSize: tl.tileSize || 256, zoomOffset: tl.zoomOffset || 0,
+    crossOrigin: tl.crossOrigin || false, attribution: tl.attribution }).addTo(map);
   for (const n of m.nearby) {
     L.circleMarker([n.lat, n.lng], { radius: 7, color: '#1d2a33', weight: 2, fillColor: n.status === 'approved' ? '#c3ccd1' : '#7cc3e8', fillOpacity: 1 })
       // Als Text-Element übergeben: Leaflet würde einen String als HTML einsetzen (Name kommt vom Nutzer)
