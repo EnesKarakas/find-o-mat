@@ -38,9 +38,8 @@ find-o-mat.de {
 1. **Impressum** (§ 5 DDG) und **Datenschutzerklärung** (DSGVO) als eigene Seiten, auf der Karte verlinkt.
    Die Datenschutzerklärung muss erklären: Fotos (Zweck Prüfung, nur Admin, Löschung bei Ablehnung), Standortabfrage,
    zufällige Geräte-ID, Server-Logs, und welche fremden Dienste Daten erhalten (siehe Punkt 2).
-2. **Fremde Dienste reduzieren.** Die Seite lädt derzeit Schriften von Google Fonts und Leaflet von unpkg.com.
-   Google Fonts direkt einzubinden, wurde in Deutschland schon abgemahnt (LG München, 2022).
-   **Schriften und Leaflet vor dem Start selbst hosten.**
+2. ~~Fremde Dienste reduzieren~~ **Erledigt:** Schriften (Inter, Archivo) und Leaflet kommen vom eigenen Server
+   (npm-Pakete, ausgeliefert unter `/vendor/…`). Externe Anfragen gehen nur noch an Kartenkacheln, Ortssuche und Overpass (siehe Punkt 3).
 3. **Kartenkacheln:** `tile.openstreetmap.org` erlaubt nur geringe Nutzung (Tile Usage Policy). Für eine öffentliche Seite
    einen Kachel-Anbieter mit Vertrag nutzen (z. B. MapTiler, Stadia Maps, Thunderforest) oder Kacheln selbst hosten.
    Gleiches gilt für die Ortssuche über Nominatim (max. 1 Anfrage pro Sekunde) und die öffentlichen Overpass-Server.

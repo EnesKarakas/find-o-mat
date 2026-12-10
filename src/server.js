@@ -12,9 +12,9 @@ app.set('trust proxy', config.trustProxy);
 // Sicherheits-Header
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' https://unpkg.com",
-  "style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com",
-  "font-src https://fonts.gstatic.com",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
   "img-src 'self' data: blob: https://tile.openstreetmap.org",
   "connect-src 'self' https://nominatim.openstreetmap.org",
   "frame-ancestors 'none'",
@@ -37,6 +37,18 @@ app.use(express.json({ limit: '20kb' }));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api', require('./routes/public'));
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Nicht gefunden.' }));
+
+// Kartenbibliothek und Schriften vom eigenen Server (keine Daten an Google Fonts oder CDNs).
+// Versionen stehen in package.json.
+const VENDOR = {
+  '/vendor/leaflet': 'node_modules/leaflet/dist',
+  '/vendor/markercluster': 'node_modules/leaflet.markercluster/dist',
+  '/vendor/fonts/inter': 'node_modules/@fontsource-variable/inter',
+  '/vendor/fonts/archivo': 'node_modules/@fontsource-variable/archivo',
+};
+for (const [url, dir] of Object.entries(VENDOR)) {
+  app.use(url, express.static(path.join(config.root, dir), { maxAge: config.isProd ? '7d' : 0, index: false }));
+}
 
 // Admin-Oberfläche (die Seite selbst ist nicht geheim; alle Daten brauchen eine Anmeldung)
 app.use('/admin', (_req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next(); },
